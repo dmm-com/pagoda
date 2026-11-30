@@ -43,6 +43,12 @@ export interface UserCreate {
    * @memberof UserCreate
    */
   isSuperuser?: boolean;
+  /**
+   *
+   * @type {boolean}
+   * @memberof UserCreate
+   */
+  isReadonly?: boolean;
 }
 
 /**
@@ -71,6 +77,7 @@ export function UserCreateFromJSONTyped(
     password: json["password"],
     isSuperuser:
       json["is_superuser"] == null ? undefined : json["is_superuser"],
+    isReadonly: json["is_readonly"] == null ? undefined : json["is_readonly"],
   };
 }
 
@@ -91,5 +98,6 @@ export function UserCreateToJSONTyped(
     email: value["email"],
     password: value["password"],
     is_superuser: value["isSuperuser"],
+    is_readonly: value["isReadonly"],
   };
 }

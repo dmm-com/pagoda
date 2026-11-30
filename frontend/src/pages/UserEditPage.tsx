@@ -56,6 +56,7 @@ export const UserEditPage: FC = () => {
             username: user.username,
             email: user.email ?? "",
             isSuperuser: user.isSuperuser ?? false,
+            isReadonly: false,
             tokenLifetime: user.token?.lifetime ?? 0,
           }
         : undefined,
@@ -123,6 +124,7 @@ export const UserEditPage: FC = () => {
           user.password ?? "",
           user.email,
           user.isSuperuser,
+          user.isReadonly,
         );
       } else {
         await aironeApiClient.updateUser(

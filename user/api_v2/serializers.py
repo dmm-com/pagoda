@@ -110,6 +110,7 @@ class UserCreateSerializer(UserBaseSerializer):
             "email",
             "password",
             "is_superuser",
+            "is_readonly",
         ]
 
     def validate_username(self, username: str) -> str:
@@ -144,10 +145,9 @@ class UserCreateSerializer(UserBaseSerializer):
         if User.objects.filter(username=validate_data["username"]).exists():
             raise ValidationError("User with this username already exists")
 
-        # non-superuser can only create READ-ONLY co-user.
+        # non-superusers can create co-users, but cannot grant superuser.
         if not request_user.is_superuser:
             request_params["is_superuser"] = False
-            request_params["is_readonly"] = True
             request_params["parent_user"] = request_user
             request_params["email"] = request_user.email
 

@@ -351,6 +351,7 @@ class ViewTest(AironeViewTest):
             "email": "newuser@example.com",
             "password": "secret-pass",
             "is_superuser": False,
+            "is_readonly": True,
         }
         resp = self.client.post(
             "/user/api/v2/",

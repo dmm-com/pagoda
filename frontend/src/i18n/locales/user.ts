@@ -76,7 +76,8 @@ export const userMessages = defineMessages({
     "user.form.viaGroupsNote": "{{names}} 経由",
     "user.form.belongingRoles": "所属ロール",
     "user.form.noBelongingRoles": "所属しているロールはありません",
-    "user.form.createdReadOnlyUsers": "作成したRead-Onlyユーザー",
+    "user.form.createdChildUsers": "作成した子ユーザー",
+    "user.form.isReadonly": "Read-Only にする",
 
     // UserImportModal
     "user.importModal.title": "ユーザのインポート",
@@ -88,7 +89,7 @@ export const userMessages = defineMessages({
     "user.list.pageTitle": "ユーザ管理",
     "user.list.searchPlaceholder": "ユーザを絞り込む",
     "user.list.createNew": "新規ユーザを登録",
-    "user.list.createReadOnly": "Read-Only ユーザを作成",
+    "user.list.createChild": "子ユーザを作成",
     "user.list.passwordChangeSuccess": "パスワードの変更が完了しました",
 
     // UserPasswordFormModal
@@ -213,7 +214,8 @@ export const userMessages = defineMessages({
     "user.form.viaGroupsNote": "via {{names}}",
     "user.form.belongingRoles": "Belonging roles",
     "user.form.noBelongingRoles": "No belonging roles",
-    "user.form.createdReadOnlyUsers": "Created Read-Only users",
+    "user.form.createdChildUsers": "Created child users",
+    "user.form.isReadonly": "Make read-only",
 
     // UserImportModal
     "user.importModal.title": "Import users",
@@ -224,7 +226,7 @@ export const userMessages = defineMessages({
     "user.list.pageTitle": "User management",
     "user.list.searchPlaceholder": "Filter users",
     "user.list.createNew": "Register a new user",
-    "user.list.createReadOnly": "Create a read-only user",
+    "user.list.createChild": "Create a child user",
     "user.list.passwordChangeSuccess": "Successfully changed the password",
 
     // UserPasswordFormModal
