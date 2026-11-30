@@ -99,7 +99,7 @@ describe("UserList", () => {
     expect(menuIcons.length).toBe(1);
   });
 
-  test("normal user can use readonly user creation button", async () => {
+  test("normal user can use child user creation button", async () => {
     (ServerContext.getInstance as Mock).mockReturnValue({
       user: { username: "user1", isSuperuser: false },
     });
@@ -109,7 +109,7 @@ describe("UserList", () => {
     });
 
     const registerLink = screen.getByRole("link", {
-      name: /Read-Only ユーザを作成/i,
+      name: /子ユーザを作成/i,
     });
     expect(registerLink.classList.contains("Mui-disabled")).toBe(false);
   });
