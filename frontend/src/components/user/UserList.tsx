@@ -113,7 +113,7 @@ const UserListContent: FC = () => {
         >
           <AddIcon />
           {(isSuperuser && t("user.list.createNew")) ||
-            t("user.list.createReadOnly")}
+            t("user.list.createChild")}
         </Button>
       </Box>
 

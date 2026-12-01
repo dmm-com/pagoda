@@ -6,6 +6,7 @@ describe("schema", () => {
     username: "user1",
     email: "test@example.com",
     isSuperuser: false,
+    isReadonly: false,
     password: "password",
   };
 
@@ -47,6 +48,7 @@ describe("schema messages", () => {
     username: "user1",
     email: "test@example.com",
     isSuperuser: false,
+    isReadonly: false,
     password: "password",
   };
 

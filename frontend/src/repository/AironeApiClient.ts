@@ -187,6 +187,7 @@ class AironeApiClient {
     password: string,
     email?: string,
     isSuperuser?: boolean,
+    isReadonly?: boolean,
   ): Promise<UserCreate> {
     return await this.user.userApiV2Create(
       {
@@ -195,6 +196,7 @@ class AironeApiClient {
           email: email,
           password: password,
           isSuperuser: isSuperuser,
+          isReadonly: isReadonly,
         },
       },
       {
