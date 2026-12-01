@@ -101,7 +101,11 @@ export interface AdvancedSearchResultExport {
    * @memberof AdvancedSearchResultExport
    */
   splitArrayValues?: boolean;
-  /** Ordered CSV columns, including __entry_name__ for the Name column. */
+  /**
+   *
+   * @type {Array<string>}
+   * @memberof AdvancedSearchResultExport
+   */
   columnOrder?: Array<string>;
   /**
    *
@@ -168,7 +172,8 @@ export function AdvancedSearchResultExportFromJSONTyped(
       json["split_array_values"] == null
         ? undefined
         : json["split_array_values"],
-    columnOrder: json["column_order"] == null ? undefined : json["column_order"],
+    columnOrder:
+      json["column_order"] == null ? undefined : json["column_order"],
     hintEntry:
       json["hint_entry"] == null
         ? undefined
