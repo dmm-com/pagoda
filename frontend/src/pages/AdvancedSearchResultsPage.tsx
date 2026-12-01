@@ -278,11 +278,12 @@ export const AdvancedSearchResultsPage: FC = () => {
 
   const handleExport = async (exportStyle: "yaml" | "csv") => {
     try {
-      const columnOrder = exportStyle === "csv"
-        ? readAdvancedSearchColumnOrder(
-            getAdvancedSearchColumnOrderKey(entityIds, searchAllEntities),
-          )
-        : undefined;
+      const columnOrder =
+        exportStyle === "csv"
+          ? readAdvancedSearchColumnOrder(
+              getAdvancedSearchColumnOrderKey(entityIds, searchAllEntities),
+            )
+          : undefined;
       await aironeApiClient.exportAdvancedSearchResults(
         entityIds,
         attrInfo,

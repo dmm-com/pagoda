@@ -57,24 +57,18 @@ def _csv_export(
 
     # Entity is always the first column. The saved UI order applies to Name
     # and attributes; Referral remains the trailing fixed column.
-    column_keys = ["__entity__", "__entry_name__"] + [
-        x["name"] for x in recv_data["attrinfo"]
-    ]
+    column_keys = ["__entity__", "__entry_name__"] + [x["name"] for x in recv_data["attrinfo"]]
     if has_referral is not False:
         column_keys.append("__referral__")
     requested_order = recv_data.get("column_order")
     if requested_order:
         ordered_keys = list(
             dict.fromkeys(
-                key
-                for key in requested_order
-                if key != "__entity__" and key in column_keys
+                key for key in requested_order if key != "__entity__" and key in column_keys
             )
         )
         ordered_keys.extend(
-            key
-            for key in column_keys
-            if key not in ordered_keys and key != "__entity__"
+            key for key in column_keys if key not in ordered_keys and key != "__entity__"
         )
         column_keys = ["__entity__", *ordered_keys]
     header_by_key = {

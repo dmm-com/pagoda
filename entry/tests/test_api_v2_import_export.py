@@ -1973,12 +1973,12 @@ class ViewTest(BaseViewTest):
 
         # checks all attribute are exported in order of specified sequence
         self.assertEqual(
-            csv_contents[0], "Name,Entity,%s" % ",".join([x["name"] for x in exporting_attrs])
+            csv_contents[0], "Entity,Name,%s" % ",".join([x["name"] for x in exporting_attrs])
         )
 
         # checks all data value are exported
         self.assertEqual(
-            csv_contents[1], "entry,Entity,%s" % ",".join([x["value"] for x in exporting_attrs])
+            csv_contents[1], "Entity,entry,%s" % ",".join([x["value"] for x in exporting_attrs])
         )
 
     @patch(
@@ -2025,8 +2025,8 @@ class ViewTest(BaseViewTest):
         # verifying result has referral entry's infomations
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
         self.assertEqual(len(csv_contents), 2)
-        self.assertEqual(csv_contents[0], "Name,Entity,Referral")
-        self.assertEqual(csv_contents[1], "ref,Referred Entity,['entry / entity']")
+        self.assertEqual(csv_contents[0], "Entity,Name,Referral")
+        self.assertEqual(csv_contents[1], "Referred Entity,ref,['entry / entity']")
 
         # export with 'has_referral' parameter which has invalid value
         resp = self.client.post(
@@ -2072,8 +2072,8 @@ class ViewTest(BaseViewTest):
 
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
         self.assertEqual(len(csv_contents), 2)
-        self.assertEqual(csv_contents[0], "Name,Entity,text")
-        self.assertEqual(csv_contents[1], "private,test-entity,")
+        self.assertEqual(csv_contents[0], "Entity,Name,text")
+        self.assertEqual(csv_contents[1], "test-entity,private,")
 
     @patch(
         "entry.tasks.export_search_result_v2.delay", Mock(side_effect=tasks.export_search_result_v2)
@@ -2186,17 +2186,17 @@ class ViewTest(BaseViewTest):
 
             content = Job.objects.last().get_cache()
             header = content.splitlines()[0]
-            self.assertEqual(header, 'Name,Entity,"%s,""ATTR"""' % type_name)
+            self.assertEqual(header, 'Entity,Name,"%s,""ATTR"""' % type_name)
 
             data = content.replace(header, "", 1).strip()
             if type == AttrType.ARRAY_STRING:
                 self.assertEqual(
                     list(csv.reader(io.StringIO(content)))[1:],
-                    [[test_entry.name, test_entity.name, item] for item in value],
+                    [[test_entity.name, test_entry.name, item] for item in value],
                 )
             else:
                 self.assertEqual(
-                    data, '"%s,""ENTRY""",%s,%s' % (type_name, test_entity.name, expected)
+                    data, '%s,"%s,""ENTRY""",%s' % (test_entity.name, type_name, expected)
                 )
 
     @patch(
@@ -2255,10 +2255,10 @@ class ViewTest(BaseViewTest):
         self.assertEqual(
             list(csv.reader(io.StringIO(content))),
             [
-                ["Name", "Entity", "arr"],
-                ["entry1", "ArrayStringEntity", "one"],
-                ["entry1", "ArrayStringEntity", "two"],
-                ["entry1", "ArrayStringEntity", "three"],
+                ["Entity", "Name", "arr"],
+                ["ArrayStringEntity", "entry1", "one"],
+                ["ArrayStringEntity", "entry1", "two"],
+                ["ArrayStringEntity", "entry1", "three"],
             ],
         )
 
@@ -2700,7 +2700,7 @@ class ViewTest(BaseViewTest):
         self.assertEqual(job.status, JobStatus.DONE)
         self.assertEqual(
             job.get_cache(),
-            "Name,Entity,nobool,arr_nobool\nentry,entity,key1: ref,key2: ref\n",
+            "Entity,Name,nobool,arr_nobool\nentity,entry,key1: ref,key2: ref\n",
         )
 
     @patch(
@@ -2852,10 +2852,10 @@ class ViewTest(BaseViewTest):
         # verifying result
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
         self.assertEqual(
-            csv_contents[0], "Name,Entity,%s" % ",".join([x["column"] for x in results])
+            csv_contents[0], "Entity,Name,%s" % ",".join([x["column"] for x in results])
         )
         self.assertEqual(
-            csv_contents[1], "test-entry,test-entity,%s" % ",".join([x["csv"] for x in results])
+            csv_contents[1], "test-entity,test-entry,%s" % ",".join([x["csv"] for x in results])
         )
 
         # send request to export data

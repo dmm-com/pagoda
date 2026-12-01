@@ -982,25 +982,15 @@ def _csv_export_v2(
         for jattr in join_attrs
         for attr in jattr["attrinfo"]
     ]
-    columns = [("__entity__", "Entity"), ("__entry_name__", "Name")]
+    columns = [("__entry_name__", "Name")]
     columns.extend((attr["name"], attr["name"]) for attr in recv_data["attrinfo"])
     columns.extend(join_attr_columns)
     requested_order = recv_data.get("column_order")
     if requested_order:
         column_by_key = dict(columns)
-        ordered_keys = list(
-            dict.fromkeys(
-                key
-                for key in requested_order
-                if key != "__entity__" and key in column_by_key
-            )
-        )
-        ordered_keys.extend(
-            key for key, _ in columns if key not in ordered_keys and key != "__entity__"
-        )
-        columns = [("__entity__", "Entity")] + [
-            (key, column_by_key[key]) for key in ordered_keys
-        ]
+        ordered_keys = list(dict.fromkeys(key for key in requested_order if key in column_by_key))
+        ordered_keys.extend(key for key, _ in columns if key not in ordered_keys)
+        columns = [(key, column_by_key[key]) for key in ordered_keys]
 
     writer.writerow([label for _, label in columns])
 
@@ -1064,9 +1054,6 @@ def _csv_export_v2(
 
         line_data = []
         for column_key, _ in columns:
-            if column_key == "__entity__":
-                line_data.append(entry_info.entity["name"])
-                continue
             if column_key == "__entry_name__":
                 line_data.append(entry_info.entry["name"])
                 continue
