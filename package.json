@@ -142,7 +142,7 @@
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "react-router": "^8.3.0",
+    "react-router": "^8.5.1",
     "swr": "^2.4.0"
   }
 }
