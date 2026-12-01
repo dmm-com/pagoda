@@ -1876,6 +1876,7 @@ class AdvancedSearchResultExportSerializer(serializers.Serializer[Any]):
     is_all_entities = serializers.BooleanField(default=False)
     export_style = serializers.CharField()
     split_array_values = serializers.BooleanField(required=False)
+    column_order = serializers.ListField(child=serializers.CharField(), required=False)
     hint_entry = EntryHintSerializer(required=False)
 
     def validate_entities(self, entities: list[int]) -> list[int]:

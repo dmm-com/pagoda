@@ -101,6 +101,8 @@ export interface AdvancedSearchResultExport {
    * @memberof AdvancedSearchResultExport
    */
   splitArrayValues?: boolean;
+  /** Ordered CSV columns, including __entry_name__ for the Name column. */
+  columnOrder?: Array<string>;
   /**
    *
    * @type {EntryHint}
@@ -166,6 +168,7 @@ export function AdvancedSearchResultExportFromJSONTyped(
       json["split_array_values"] == null
         ? undefined
         : json["split_array_values"],
+    columnOrder: json["column_order"] == null ? undefined : json["column_order"],
     hintEntry:
       json["hint_entry"] == null
         ? undefined
@@ -205,6 +208,7 @@ export function AdvancedSearchResultExportToJSONTyped(
     is_all_entities: value["isAllEntities"],
     export_style: value["exportStyle"],
     split_array_values: value["splitArrayValues"],
+    column_order: value["columnOrder"],
     hint_entry: EntryHintToJSON(value["hintEntry"]),
   };
 }

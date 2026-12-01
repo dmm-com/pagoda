@@ -1247,6 +1247,7 @@ class AironeApiClient {
     referralIncludeModelIds: number[] = [],
     referralExcludeModelIds: number[] = [],
     splitArrayValues?: boolean,
+    columnOrder?: string[],
   ): Promise<void> {
     await this.entry.entryApiV2AdvancedSearchResultExportCreate(
       {
@@ -1258,6 +1259,7 @@ class AironeApiClient {
           isAllEntities: isAllEntities,
           exportStyle: format,
           splitArrayValues,
+          columnOrder,
           hintEntry: hintEntry,
           referralName: referralName,
           ...(referralIncludeModelIds.length > 0

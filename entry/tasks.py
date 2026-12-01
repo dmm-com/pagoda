@@ -977,9 +977,32 @@ def _csv_export_v2(
     writer = csv.writer(output, lineterminator="\n")
 
     join_attrs = recv_data.get("join_attrs", [])
-    join_attr_col_names = [attr["name"] for jattr in join_attrs for attr in jattr["attrinfo"]]
+    join_attr_columns = [
+        (f"{jattr['name']}.{attr['name']}", attr["name"])
+        for jattr in join_attrs
+        for attr in jattr["attrinfo"]
+    ]
+    columns = [("__entity__", "Entity"), ("__entry_name__", "Name")]
+    columns.extend((attr["name"], attr["name"]) for attr in recv_data["attrinfo"])
+    columns.extend(join_attr_columns)
+    requested_order = recv_data.get("column_order")
+    if requested_order:
+        column_by_key = dict(columns)
+        ordered_keys = list(
+            dict.fromkeys(
+                key
+                for key in requested_order
+                if key != "__entity__" and key in column_by_key
+            )
+        )
+        ordered_keys.extend(
+            key for key, _ in columns if key not in ordered_keys and key != "__entity__"
+        )
+        columns = [("__entity__", "Entity")] + [
+            (key, column_by_key[key]) for key in ordered_keys
+        ]
 
-    writer.writerow(["Name"] + [x["name"] for x in recv_data["attrinfo"]] + join_attr_col_names)
+    writer.writerow([label for _, label in columns])
 
     def _format_value(value: AdvancedSearchResultRecordAttr) -> str:
         if not value or "value" not in value or value["value"] is None:
@@ -1039,22 +1062,21 @@ def _csv_export_v2(
         if index % Job.STATUS_CHECK_FREQUENCY == 0 and job.is_canceled():
             return None
 
-        line_data = [entry_info.entry["name"]]
-
-        for attrinfo in recv_data["attrinfo"]:
-            value = entry_info.attrs.get(attrinfo["name"])
+        line_data = []
+        for column_key, _ in columns:
+            if column_key == "__entity__":
+                line_data.append(entry_info.entity["name"])
+                continue
+            if column_key == "__entry_name__":
+                line_data.append(entry_info.entry["name"])
+                continue
+            joined = entry_info.joined_attrs.get(column_key)
+            if joined is not None:
+                cell_values = map(_format_value, joined["values"])
+                line_data.append("\n".join(filter(None, cell_values)))
+                continue
+            value = entry_info.attrs.get(column_key)
             line_data.append(_format_value(value) if value else "")
-
-        for jattr in join_attrs:
-            for attr in jattr["attrinfo"]:
-                col_key = f"{jattr['name']}.{attr['name']}"
-                joined = entry_info.joined_attrs.get(col_key)
-                if joined is not None:
-                    cell_values = map(_format_value, joined["values"])
-                    line_data.append("\n".join(filter(None, cell_values)))
-                else:
-                    value = entry_info.attrs.get(col_key)
-                    line_data.append(_format_value(value) if value else "")
 
         writer.writerow(line_data)
 

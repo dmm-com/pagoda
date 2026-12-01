@@ -47,6 +47,10 @@ import { advancedSearchPath, topPath } from "routes/Routes";
 import { AdvancedSerarchResultListParam } from "services/Constants";
 import { NotificationMessages } from "services/NotificationMessages";
 import { extractAdvancedSearchParams } from "services/entry/AdvancedSearch";
+import {
+  getAdvancedSearchColumnOrderKey,
+  readAdvancedSearchColumnOrder,
+} from "services/entry/AdvancedSearchColumnOrder";
 
 function isAttrInfoSet(info: AdvancedSearchResultAttrInfo) {
   switch (info.filterKey) {
@@ -274,6 +278,11 @@ export const AdvancedSearchResultsPage: FC = () => {
 
   const handleExport = async (exportStyle: "yaml" | "csv") => {
     try {
+      const columnOrder = exportStyle === "csv"
+        ? readAdvancedSearchColumnOrder(
+            getAdvancedSearchColumnOrderKey(entityIds, searchAllEntities),
+          )
+        : undefined;
       await aironeApiClient.exportAdvancedSearchResults(
         entityIds,
         attrInfo,
@@ -286,6 +295,7 @@ export const AdvancedSearchResultsPage: FC = () => {
         referralIncludeModelIds,
         referralExcludeModelIds,
         exportStyle === "csv" ? splitArrayValues : undefined,
+        columnOrder,
       );
       enqueueSnackbar(NotificationMessages.jobRegistered(t("common.export")), {
         variant: "info",

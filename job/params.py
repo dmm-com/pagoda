@@ -178,6 +178,7 @@ class SearchExportParams(JobParamsModel):
     hint_entry: dict[str, Any] | None = None
     join_attrs: list[JoinAttrParams] = Field(default_factory=list)
     is_all_entities: bool = False
+    column_order: list[str] = Field(default_factory=list)
 
     @field_validator("entities", mode="before")
     @classmethod

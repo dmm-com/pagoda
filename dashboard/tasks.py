@@ -55,13 +55,35 @@ def _csv_export(
     # Keep LF row terminators consistent with multiline text values.
     writer = csv.writer(output, lineterminator="\n")
 
-    # write first line of CSV
+    # Entity is always the first column. The saved UI order applies to Name
+    # and attributes; Referral remains the trailing fixed column.
+    column_keys = ["__entity__", "__entry_name__"] + [
+        x["name"] for x in recv_data["attrinfo"]
+    ]
     if has_referral is not False:
-        writer.writerow(
-            ["Name"] + ["Entity"] + [x["name"] for x in recv_data["attrinfo"]] + ["Referral"]
+        column_keys.append("__referral__")
+    requested_order = recv_data.get("column_order")
+    if requested_order:
+        ordered_keys = list(
+            dict.fromkeys(
+                key
+                for key in requested_order
+                if key != "__entity__" and key in column_keys
+            )
         )
-    else:
-        writer.writerow(["Name"] + ["Entity"] + [x["name"] for x in recv_data["attrinfo"]])
+        ordered_keys.extend(
+            key
+            for key in column_keys
+            if key not in ordered_keys and key != "__entity__"
+        )
+        column_keys = ["__entity__", *ordered_keys]
+    header_by_key = {
+        "__entry_name__": "Name",
+        "__entity__": "Entity",
+        "__referral__": "Referral",
+        **{x["name"]: x["name"] for x in recv_data["attrinfo"]},
+    }
+    writer.writerow([header_by_key[key] for key in column_keys])
 
     attr_names = [attr["name"] for attr in recv_data["attrinfo"]]
     records = iter_csv_records(values, attr_names) if split_array_values else iter(values)
@@ -158,7 +180,17 @@ def _csv_export(
                 )
             )
 
-        writer.writerow(line_data)
+        value_by_key = {
+            "__entry_name__": line_data[0],
+            "__entity__": line_data[1],
+            **{
+                attr["name"]: line_data[index + 2]
+                for index, attr in enumerate(recv_data["attrinfo"])
+            },
+        }
+        if has_referral is not False:
+            value_by_key["__referral__"] = line_data[-1]
+        writer.writerow([value_by_key[key] for key in column_keys])
 
     return output
 
