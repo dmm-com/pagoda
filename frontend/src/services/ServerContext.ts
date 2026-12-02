@@ -30,10 +30,7 @@ export class User {
   }
 }
 
-const FlagKey = {
-  0: "webhook",
-} as const;
-type FlagKey = (typeof FlagKey)[keyof typeof FlagKey];
+type FlagKey = "webhook";
 
 // Type extension for the window object
 declare global {

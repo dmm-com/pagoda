@@ -94,13 +94,13 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.56.0",
-    "@vitest/coverage-v8": "^5.0.0",
+    "@vitest/coverage-v8": "^5.0.3",
     "babel-loader": "^8.4.1",
     "date-fns": "^2.30.0",
     "encoding-japanese": "^2.2.0",
     "eslint": "^9.22.0",
     "eslint-import-resolver-typescript": "^3.7.0",
-    "eslint-plugin-import-x": "^4.16.0",
+    "eslint-plugin-import-x": "^4.18.1",
     "eslint-plugin-react": "^7.37.4",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-you-might-not-need-an-effect": "^0.9.1",
@@ -125,7 +125,7 @@
     "undici": "^6.29.1",
     "vite": "^6.4.5",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^5.0.0",
+    "vitest": "^5.0.3",
     "webpack": "^5.105.0",
     "webpack-bundle-analyzer": "^4.10.2",
     "webpack-cli": "^4.10.0",
@@ -144,5 +144,14 @@
     "@dnd-kit/utilities": "^3.2.2",
     "react-router": "^8.5.1",
     "swr": "^2.4.0"
+  },
+  "overrides": {
+    "@openapitools/openapi-generator-cli": {
+      "glob": "14.0.6",
+      "proxy-agent": "8.0.3"
+    },
+    "eslint-plugin-import-x": {
+      "minimatch": "^11.0.1"
+    }
   }
 }
