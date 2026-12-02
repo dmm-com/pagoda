@@ -1,7 +1,7 @@
 import json
 import logging
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any, cast
 
@@ -781,8 +781,27 @@ class AdvancedSearchAPI(generics.GenericAPIView[Any]):
 
             return converted
 
+        readable_entity_ids = {entry.entity["id"] for entry in resp.ret_values if entry.is_readable}
+        attrs_by_entity: dict[int, dict[str, AdvancedSearchResultRecordAttr]] = defaultdict(dict)
+        if readable_entity_ids and (is_output_all or hint_attrs):
+            entity_attrs = EntityAttr.objects.filter(
+                parent_entity_id__in=readable_entity_ids, is_active=True
+            ).select_related("parent_entity")
+            if not is_output_all:
+                entity_attrs = entity_attrs.filter(name__in=[attr.name for attr in hint_attrs])
+
+            for attr in entity_attrs:
+                attrs_by_entity[attr.parent_entity_id][attr.name] = {
+                    "type": attr.type,
+                    "is_readable": user.has_permission(attr, ACLType.Readable),
+                    "value": None,
+                }
+
         for entry in resp.ret_values:
             entry.attrs = {name: convert_attr(attr) for name, attr in entry.attrs.items()}
+            if entry.is_readable:
+                for name, attr in attrs_by_entity.get(entry.entity["id"], {}).items():
+                    entry.attrs.setdefault(name, attr)
             entry.joined_attrs = {
                 name: {"values": [convert_attr(attr) for attr in attrs["values"]]}
                 for name, attrs in entry.joined_attrs.items()
