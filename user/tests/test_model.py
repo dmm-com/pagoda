@@ -19,7 +19,9 @@ class ModelTest(TestCase):
         self.user = User(username="ほげ", email="hoge@example.com")
         self.user.set_password("fuga")
         self.user.save()
-        self.user_social_auth = UserSocialAuth.objects.create(user=self.user)
+        self.user_social_auth = UserSocialAuth.objects.create(
+            user=self.user, provider="saml", uid="external-user"
+        )
 
     def test_get_token(self):
         # if not have token
