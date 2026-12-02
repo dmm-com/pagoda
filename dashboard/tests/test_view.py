@@ -277,10 +277,10 @@ class ViewTest(AironeViewTest):
         # check result is set at cache
         csv_contents = [x for x in job.get_cache().splitlines() if x]
         self.assertEqual(len(csv_contents), 3)
-        self.assertEqual(csv_contents[0], "Name,Entity,attr")
+        self.assertEqual(csv_contents[0], "Entity,Name,attr")
         self.assertEqual(
             sorted(csv_contents[1:]),
-            sorted(["entry-5,entity-0,data-5", "entry-5,entity-1,data-5"]),
+            sorted(["entity-0,entry-5,data-5", "entity-1,entry-5,data-5"]),
         )
 
         ###
@@ -979,12 +979,12 @@ class ViewTest(AironeViewTest):
 
         # checks all attribute are exported in order of specified sequence
         self.assertEqual(
-            csv_contents[0], "Name,Entity,%s" % ",".join([x["name"] for x in exporting_attrs])
+            csv_contents[0], "Entity,Name,%s" % ",".join([x["name"] for x in exporting_attrs])
         )
 
         # checks all data value are exported
         self.assertEqual(
-            csv_contents[1], "entry,Entity,%s" % ",".join([x["value"] for x in exporting_attrs])
+            csv_contents[1], "Entity,entry,%s" % ",".join([x["value"] for x in exporting_attrs])
         )
 
     @patch(
@@ -1032,8 +1032,8 @@ class ViewTest(AironeViewTest):
         # verifying result has referral entry's infomations
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
         self.assertEqual(len(csv_contents), 2)
-        self.assertEqual(csv_contents[0], "Name,Entity,Referral")
-        self.assertEqual(csv_contents[1], "ref,Referred Entity,['entry / entity']")
+        self.assertEqual(csv_contents[0], "Entity,Name,Referral")
+        self.assertEqual(csv_contents[1], "Referred Entity,ref,['entry / entity']")
 
         # export with 'has_referral' parameter which has invalid value
         resp = self.client.post(
@@ -1078,8 +1078,8 @@ class ViewTest(AironeViewTest):
         )
 
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
-        self.assertEqual(csv_contents[0], "Name,Entity,attr-str")
-        self.assertEqual(csv_contents[1], "srv001,Server,")
+        self.assertEqual(csv_contents[0], "Entity,Name,attr-str")
+        self.assertEqual(csv_contents[1], "Server,srv001,")
 
     @patch(
         "dashboard.tasks.export_search_result.delay",
@@ -1193,14 +1193,14 @@ class ViewTest(AironeViewTest):
 
             content = Job.objects.last().get_cache()
             header = content.splitlines()[0]
-            self.assertEqual(header, 'Name,Entity,"%s,""ATTR"""' % type_name)
+            self.assertEqual(header, 'Entity,Name,"%s,""ATTR"""' % type_name)
 
             data = content.replace(header, "", 1).strip()
             expected_cells = expected if isinstance(expected, list) else [expected]
             self.assertEqual(
                 data,
                 "\n".join(
-                    '"%s,""ENTRY""",%s,%s' % (type_name, test_entity.name, cell)
+                    '%s,"%s,""ENTRY""",%s' % (test_entity.name, type_name, cell)
                     for cell in expected_cells
                 ),
             )
@@ -1603,10 +1603,10 @@ class ViewTest(AironeViewTest):
         # verifying result
         csv_contents = [x for x in Job.objects.last().get_cache().splitlines() if x]
         self.assertEqual(
-            csv_contents[0], "Name,Entity,%s" % ",".join([x["column"] for x in results])
+            csv_contents[0], "Entity,Name,%s" % ",".join([x["column"] for x in results])
         )
         self.assertEqual(
-            csv_contents[1], "test-entry,test-entity,%s" % ",".join([x["csv"] for x in results])
+            csv_contents[1], "test-entity,test-entry,%s" % ",".join([x["csv"] for x in results])
         )
 
         # send request to export data
