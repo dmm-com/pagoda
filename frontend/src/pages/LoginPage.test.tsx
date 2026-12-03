@@ -16,7 +16,10 @@ import { DEFAULT_LOGIN_NEXT, LoginPage, resolveLoginNext } from "./LoginPage";
 import { TestWrapper } from "TestWrapper";
 import i18n from "i18n/config";
 
-const loginContext = vi.hoisted(() => ({ next: "/ui/" }));
+const loginContext = vi.hoisted(() => ({
+  next: "/ui/",
+  ssoUrl: undefined as string | undefined,
+}));
 
 // Mock ServerContext
 vi.mock("../services/ServerContext", () => ({
@@ -27,7 +30,7 @@ vi.mock("../services/ServerContext", () => ({
       loginNext: loginContext.next,
       checkTermService: false,
       termsOfServiceUrl: "https://example.com/terms",
-      singleSignOnLoginUrl: null,
+      singleSignOnLoginUrl: loginContext.ssoUrl,
       noteLink: "https://example.com/note",
       noteDesc: "Note Description",
       passwordResetDisabled: false,
@@ -37,6 +40,7 @@ vi.mock("../services/ServerContext", () => ({
 
 // Mock API client
 vi.mock("../repository/AironeApiClient", () => ({
+  getCsrfToken: () => "sso-csrf-token",
   aironeApiClient: {
     postLogin: vi.fn(() => Promise.resolve({ type: "basic" })),
   },
@@ -45,6 +49,7 @@ vi.mock("../repository/AironeApiClient", () => ({
 afterEach(() => {
   vi.clearAllMocks();
   loginContext.next = "/ui/";
+  loginContext.ssoUrl = undefined;
 });
 
 describe("LoginPage", () => {
@@ -96,6 +101,21 @@ describe("LoginPage", () => {
       render(<LoginPage />, { wrapper: TestWrapper });
 
       expect(screen.queryByText("SSO ログイン")).not.toBeInTheDocument();
+    });
+
+    test("submits SSO through a separate POST form with CSRF protection", () => {
+      loginContext.ssoUrl = "/auth/sso/login/saml/?idp=test&next=%2Fui%2F";
+      render(<LoginPage />, { wrapper: TestWrapper });
+
+      const button = screen.getByRole<HTMLButtonElement>("button", {
+        name: i18n.t("user.login.ssoLogin"),
+      });
+      const form = button.form;
+      expect(button.type).toBe("submit");
+      expect(form).toHaveAttribute("method", "post");
+      expect(form).toHaveAttribute("action", loginContext.ssoUrl);
+      expect(form).toHaveFormValues({ csrfmiddlewaretoken: "sso-csrf-token" });
+      expect(form?.elements.namedItem("password")).toBeNull();
     });
 
     test("should render password reset link in English", async () => {

@@ -23,7 +23,7 @@ import { useNavigate, useLocation } from "react-router";
 
 import { PasswordResetConfirmModal } from "../components/user/PasswordResetConfirmModal";
 import { PasswordResetModal } from "../components/user/PasswordResetModal";
-import { aironeApiClient } from "../repository/AironeApiClient";
+import { aironeApiClient, getCsrfToken } from "../repository/AironeApiClient";
 
 import { useTranslation } from "hooks/useTranslation";
 import { iframeLoginCompletePath, iframePath, loginPath } from "routes/Routes";
@@ -259,6 +259,19 @@ export const LoginPage: FC = () => {
             ""
           )}
         </Box>
+        {serverContext?.singleSignOnLoginUrl != null && (
+          <form
+            id="sso-login"
+            method="post"
+            action={serverContext.singleSignOnLoginUrl}
+          >
+            <input
+              type="hidden"
+              name="csrfmiddlewaretoken"
+              value={getCsrfToken()}
+            />
+          </form>
+        )}
         <Box
           component="form"
           onSubmit={handleSubmit}
@@ -300,9 +313,11 @@ export const LoginPage: FC = () => {
           <Box display="flex" flexDirection="column" width="100%" my="8px">
             {serverContext?.singleSignOnLoginUrl != null && (
               <Link
+                component="button"
+                type="submit"
+                form="sso-login"
                 color="secondary"
-                href={serverContext.singleSignOnLoginUrl}
-                sx={{ cursor: "pointer" }}
+                sx={{ cursor: "pointer", alignSelf: "flex-start" }}
               >
                 <ExitToApp
                   sx={{

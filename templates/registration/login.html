@@ -11,7 +11,10 @@
     <h2>Login</h2>
     {% if single_sign_on_login_url %}
     <br>
-    <a class="button" href="{{ single_sign_on_login_url }}">{{ sso_desc }}</a>
+    <form method="post" action="{{ single_sign_on_login_url }}">
+      {% csrf_token %}
+      <button type="submit">{{ sso_desc }}</button>
+    </form>
     <hr width="500" align="left">
     <br>
     {% endif %}
