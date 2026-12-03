@@ -10,7 +10,7 @@ from entity.models import Entity, EntityAttr
 from entry.models import Attribute, Entry
 from entry.services import AdvancedSearchService
 from entry.settings import CONFIG
-from entry.tests.test_model import BaseModelTest
+from entry.tests.models.test_model import BaseModelTest
 from group.models import Group
 from role.models import Role
 from user.models import User

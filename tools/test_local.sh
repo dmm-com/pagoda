@@ -47,7 +47,7 @@ done
 
 if [ $# -eq 0 ]; then
   echo "usage: $0 [--fresh] [--sqlite] <test target>..."
-  echo "  e.g. $0 --sqlite entity entry.tests.test_api_v2"
+  echo "  e.g. $0 --sqlite entity entry.tests.api.test_api_v2"
   exit 1
 fi
 

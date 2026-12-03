@@ -13,7 +13,7 @@ from airone.lib.types import (
 from entity.models import EntityAttr
 from entry import tasks
 from entry.models import Attribute, AttributeValue, Entry
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 
 
 class ViewTest(BaseViewTest):

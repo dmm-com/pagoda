@@ -9,7 +9,7 @@ from airone.lib.types import AttrType
 from common.lib.import_detector import ImportType
 from entity.models import EntityAttr
 from entry import tasks
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 from job.models import Job
 
 

@@ -12,7 +12,7 @@ from entity.models import Entity, EntityAttr
 from entry import tasks
 from entry.models import Attribute, AttributeValue, Entry
 from entry.services import AdvancedSearchService
-from entry.tests.test_view import BaseViewTest
+from entry.tests.views.test_view import BaseViewTest
 from group.models import Group
 from job.models import Job, JobOperation, JobStatus, JobTarget
 from role.models import Role

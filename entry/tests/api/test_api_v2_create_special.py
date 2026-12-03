@@ -14,7 +14,7 @@ from airone.lib.types import (
 from entity.models import EntityAttr, ItemNameType
 from entry import tasks
 from entry.models import Entry
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 from job.models import Job, JobOperation, JobStatus
 from user.models import User
 

@@ -15,7 +15,7 @@ from entity.models import Entity, EntityAttr
 from entry import tasks
 from entry.models import Attribute, Entry
 from entry.settings import CONFIG
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 from group.models import Group
 from role.models import Role
 

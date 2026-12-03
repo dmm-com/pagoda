@@ -122,7 +122,7 @@ that neither CI nor a real deployment would ever see.
 Pass a target to run it directly in the foreground:
 
 ```
-$ tools/lite.sh test entry.tests.test_service
+$ tools/lite.sh test entry.tests.misc.test_service
 ```
 
 **The concurrency budget is shared by every worktree of the repository**, via

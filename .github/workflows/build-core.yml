@@ -93,7 +93,13 @@ jobs:
         name: Set test modules
         run: |
           mv custom_view_sample custom_view
-          modules=$(ls -d */tests/ | sed 's/\/tests\///' | jq -Rsc 'split("\n")[:-1]')
+          # Run each test package under entry/tests as a separate job.
+          modules=$(
+            {
+              printf '%s\n' */tests/ | sed 's|/tests/$||; /^entry$/d'
+              printf '%s\n' entry/tests/*/__init__.py | sed 's|/__init__\.py$||; s|/|.|g'
+            } | jq -Rsc 'split("\n")[:-1]'
+          )
           echo "Generated matrix JSON: $modules"
           echo "targets=$modules" >> $GITHUB_OUTPUT
 

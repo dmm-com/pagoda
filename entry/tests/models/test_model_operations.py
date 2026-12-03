@@ -9,7 +9,7 @@ from acl.models import ACLBase
 from airone.lib.types import AttrType
 from entity.models import Entity, EntityAttr
 from entry.models import Attribute, AttributeValue, Entry
-from entry.tests.test_model import BaseModelTest
+from entry.tests.models.test_model import BaseModelTest
 from group.models import Group
 from role.models import Role
 from user.models import User

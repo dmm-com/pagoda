@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 from django.urls import reverse
 
@@ -6,7 +6,7 @@ from airone.lib import custom_view
 from airone.lib.test import AironeViewTest
 from entity.models import Entity
 
-BASE_DIR = os.path.dirname(os.path.realpath(__file__))
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class ViewTest(AironeViewTest):
@@ -14,7 +14,7 @@ class ViewTest(AironeViewTest):
         super(ViewTest, self).setUp()
 
         self.custom_view_basedir = custom_view.BASE_DIR
-        custom_view.BASE_DIR = "%s/custom_view" % BASE_DIR
+        custom_view.BASE_DIR = str(BASE_DIR / "custom_view")
 
     def tearDown(self):
         super(ViewTest, self).tearDown()
