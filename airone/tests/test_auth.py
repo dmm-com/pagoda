@@ -30,6 +30,7 @@ class ViewTest(AironeViewTest):
         self.assertEqual(resp.context["sso_desc"], "SSO_DESC")
         self.assertEqual(resp.context["password_reset_disabled"], True)
 
+    @override_settings(SOCIAL_AUTH_SAML_ENABLED_IDPS={})
     def test_login_context_payload(self):
         resp = self.client.get("/auth/login/", {"next": "/ui/entries/"})
         self.assertEqual(resp.status_code, 200)
@@ -61,13 +62,17 @@ class ViewTest(AironeViewTest):
     @override_settings(SOCIAL_AUTH_SAML_ENABLED_IDPS={"idp1": {}})
     def test_legacy_login_page_sso_url_is_encoded(self):
         # A next value without '/ui/' renders the legacy (non-SPA) form, which
-        # must use the same URL-encoded SSO link.
+        # must POST to the same URL-encoded SSO endpoint.
         resp = self.client.get("/auth/login/", {"next": "/dashboard/?a=1&b=2"})
         self.assertEqual(resp.status_code, 200)
 
         content = resp.content.decode("utf-8")
-        self.assertIn("idp=idp1", content)
-        self.assertIn("next=%2Fdashboard%2F%3Fa%3D1%26b%3D2", content)
+        self.assertIn(
+            '<form method="post" action="/auth/sso/login/saml/'
+            '?idp=idp1&amp;next=%2Fdashboard%2F%3Fa%3D1%26b%3D2">',
+            content,
+        )
+        self.assertContains(resp, 'name="csrfmiddlewaretoken"')
 
     @override_settings(SOCIAL_AUTH_SAML_ENABLED_IDPS={"idp1": {}})
     def test_login_page_does_not_emit_raw_next_value_in_sso_url(self):
