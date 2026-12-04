@@ -608,7 +608,10 @@ class ViewTest(AironeViewTest):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["attrs"][0]["is_writable"])
 
-    @mock.patch("airone.lib.custom_view.is_custom", mock.Mock(return_value=True))
+    @mock.patch(
+        "airone.lib.custom_view.is_custom",
+        mock.Mock(side_effect=lambda handler_name, *args: handler_name == "get_entity_attr"),
+    )
     @mock.patch("airone.lib.custom_view.call_custom")
     def test_retrieve_entity_with_customview(self, mock_call_custom):
         def side_effect(handler_name, entity_name, entity, entity_attrs):
