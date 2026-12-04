@@ -94,6 +94,18 @@ export interface EntityDetail {
   readonly isToplevel: boolean;
   /**
    *
+   * @type {boolean}
+   * @memberof EntityDetail
+   */
+  readonly bulkOperationsReadonly: boolean;
+  /**
+   *
+   * @type {boolean}
+   * @memberof EntityDetail
+   */
+  readonly bulkOperationsReadonlyRequired: boolean;
+  /**
+   *
    * @type {Array<EntityDetailAttribute>}
    * @memberof EntityDetail
    */
@@ -160,6 +172,24 @@ export function instanceOfEntityDetail(value: object): value is EntityDetail {
       (value as Record<string, any>)["is_toplevel"] === undefined)
   )
     return false;
+  if (
+    (!("bulkOperationsReadonly" in (value as Record<string, any>)) &&
+      !("bulk_operations_readonly" in (value as Record<string, any>))) ||
+    ((value as Record<string, any>)["bulkOperationsReadonly"] === undefined &&
+      (value as Record<string, any>)["bulk_operations_readonly"] === undefined)
+  )
+    return false;
+  if (
+    (!("bulkOperationsReadonlyRequired" in (value as Record<string, any>)) &&
+      !(
+        "bulk_operations_readonly_required" in (value as Record<string, any>)
+      )) ||
+    ((value as Record<string, any>)["bulkOperationsReadonlyRequired"] ===
+      undefined &&
+      (value as Record<string, any>)["bulk_operations_readonly_required"] ===
+        undefined)
+  )
+    return false;
   if (!("attrs" in value) || value["attrs"] === undefined) return false;
   if (!("webhooks" in value) || value["webhooks"] === undefined) return false;
   if (
@@ -211,6 +241,8 @@ export function EntityDetailFromJSONTyped(
       json["item_name_type"] == null ? undefined : json["item_name_type"],
     status: json["status"] == null ? undefined : json["status"],
     isToplevel: json["is_toplevel"],
+    bulkOperationsReadonly: json["bulk_operations_readonly"],
+    bulkOperationsReadonlyRequired: json["bulk_operations_readonly_required"],
     attrs: (json["attrs"] as Array<any>).map(EntityDetailAttributeFromJSON),
     webhooks: (json["webhooks"] as Array<any>).map(WebhookFromJSON),
     isolationRules: (json["isolation_rules"] as Array<any>).map(
@@ -234,6 +266,8 @@ export function EntityDetailToJSONTyped(
     EntityDetail,
     | "id"
     | "isToplevel"
+    | "bulkOperationsReadonly"
+    | "bulkOperationsReadonlyRequired"
     | "attrs"
     | "isolationRules"
     | "hasOngoingChanges"

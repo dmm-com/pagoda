@@ -26,6 +26,7 @@ import {
   isResponseError,
 } from "services/AironeAPIErrorUtil";
 import { BaseAttributeTypes } from "services/Constants";
+import { ServerContext } from "services/ServerContext";
 import { processAttrDefaultValue } from "services/entity/Edit";
 
 export const EntityEditPage: FC = () => {
@@ -205,6 +206,12 @@ export const EntityEditPage: FC = () => {
           deleteChainExcludeEntityIds,
         );
       } else {
+        const bulkOperationsReadonly =
+          !entity?.bulkOperationsReadonlyRequired &&
+          entityForm.bulkOperationsReadonly !==
+            (entity?.bulkOperationsReadonly ?? false)
+            ? entityForm.bulkOperationsReadonly
+            : undefined;
         await aironeApiClient.updateEntity(
           entityId,
           entityForm.name,
@@ -216,7 +223,14 @@ export const EntityEditPage: FC = () => {
           [...webhooks, ...deletedWebhooks],
           [...isolationRules, ...deletedIsolationRules],
           deleteChainExcludeEntityIds,
+          bulkOperationsReadonly,
         );
+        if (bulkOperationsReadonly !== undefined) {
+          ServerContext.getInstance()?.setBulkOperationsReadonly(
+            entityId,
+            bulkOperationsReadonly,
+          );
+        }
       }
       enqueueSubmitResult(true);
     } catch (e) {
@@ -287,6 +301,13 @@ export const EntityEditPage: FC = () => {
       </PageHeader>
 
       <EntityForm
+        bulkOperationsPolicy={
+          entity
+            ? entity.bulkOperationsReadonlyRequired
+              ? "required"
+              : "editable"
+            : undefined
+        }
         referralEntities={referralEntities}
         control={control}
         setValue={setValue}

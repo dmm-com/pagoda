@@ -81,6 +81,12 @@ export interface EntityUpdate {
   isToplevel?: boolean;
   /**
    *
+   * @type {boolean}
+   * @memberof EntityUpdate
+   */
+  bulkOperationsReadonly?: boolean;
+  /**
+   *
    * @type {Array<EntityAttrUpdate>}
    * @memberof EntityUpdate
    */
@@ -144,6 +150,10 @@ export function EntityUpdateFromJSONTyped(
     itemNameType:
       json["item_name_type"] == null ? undefined : json["item_name_type"],
     isToplevel: json["is_toplevel"] == null ? undefined : json["is_toplevel"],
+    bulkOperationsReadonly:
+      json["bulk_operations_readonly"] == null
+        ? undefined
+        : json["bulk_operations_readonly"],
     attrs:
       json["attrs"] == null
         ? undefined
@@ -183,6 +193,7 @@ export function EntityUpdateToJSONTyped(
     item_name_pattern: value["itemNamePattern"],
     item_name_type: value["itemNameType"],
     is_toplevel: value["isToplevel"],
+    bulk_operations_readonly: value["bulkOperationsReadonly"],
     attrs:
       value["attrs"] == null
         ? undefined

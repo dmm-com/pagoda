@@ -132,6 +132,11 @@ const djangoContextSchema = z.object({
       .default({}),
     {},
   ),
+  bulkReadonlyEntityIds: withFallback(
+    "bulkReadonlyEntityIds",
+    z.array(z.number().int().positive()).default([]),
+    [],
+  ),
 });
 
 /**
@@ -160,6 +165,7 @@ export class ServerContext {
   headerColor?: string;
   flags: Record<FlagKey, boolean>;
   frontendPluginEntityOverrides: FrontendPluginEntityOverridesConfig;
+  bulkReadonlyEntityIds: ReadonlySet<number>;
 
   private static _instance: ServerContext | undefined;
   private static _source: Record<string, unknown> | undefined;
@@ -184,6 +190,17 @@ export class ServerContext {
     this.headerColor = parsed.headerColor ?? undefined;
     this.flags = parsed.flags;
     this.frontendPluginEntityOverrides = parsed.frontendPluginEntityOverrides;
+    this.bulkReadonlyEntityIds = new Set(parsed.bulkReadonlyEntityIds);
+  }
+
+  setBulkOperationsReadonly(entityId: number, readonly: boolean) {
+    const ids = new Set(this.bulkReadonlyEntityIds);
+    if (readonly) {
+      ids.add(entityId);
+    } else {
+      ids.delete(entityId);
+    }
+    this.bulkReadonlyEntityIds = ids;
   }
 
   static getInstance() {

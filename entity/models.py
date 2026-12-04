@@ -7,6 +7,7 @@ from django.db import models
 from simple_history.models import HistoricalRecords
 
 from acl.models import ACLBase
+from airone.lib import custom_view
 from airone.lib.acl import ACLObjType
 from airone.lib.types import AttrDefaultValue, AttrType
 from category.models import Category
@@ -300,6 +301,7 @@ class Entity(ACLBase):
     ITEM_NAME_SELECTABLE_TYPES = [AttrType.STRING, AttrType.OBJECT, AttrType.NUMBER, AttrType.DATE]
 
     note = models.CharField(max_length=200, blank=True)
+    bulk_operations_readonly = models.BooleanField(default=False)
 
     # This indicates informatoin where to send request for notification
     webhooks = models.ManyToManyField(Webhook, default=[], related_name="registered_entity")
@@ -338,6 +340,21 @@ class Entity(ACLBase):
         if max_entities and Entity.objects.count() >= max_entities:
             raise RuntimeError("The number of entities is over the limit")
         return super().save(*args, **kwargs)
+
+    @property
+    def bulk_operations_readonly_required(self) -> bool:
+        return self.name in custom_view.bulk_readonly_entity_names()
+
+    @property
+    def bulk_operations_blocked(self) -> bool:
+        return self.bulk_operations_readonly or self.bulk_operations_readonly_required
+
+    @classmethod
+    def bulk_readonly_models(cls) -> models.QuerySet["Entity"]:
+        return cls.objects.filter(is_active=True).filter(
+            models.Q(bulk_operations_readonly=True)
+            | models.Q(name__in=custom_view.bulk_readonly_entity_names())
+        )
 
     def is_available(self, name: str, exclude_item_ids: list[int] | None = None) -> bool:
         from entry.models import AliasEntry, Entry

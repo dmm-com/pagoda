@@ -363,7 +363,10 @@ class ViewTest(BaseViewTest):
     @patch("entry.tasks.delete_entry_v2.delay", Mock(side_effect=tasks.delete_entry_v2))
     @mock.patch("airone.lib.custom_view.is_custom", mock.Mock(return_value=True))
     @mock.patch("airone.lib.custom_view.call_custom")
-    def test_destroy_entries_with_custom_view(self, mock_call_custom):
+    @mock.patch("airone.lib.custom_view.bulk_readonly_entity_names", return_value=frozenset())
+    def test_destroy_entries_with_custom_view(
+        self, mock_bulk_readonly_entity_names, mock_call_custom
+    ):
         entry: Entry = self.add_entry(self.user, "entry", self.entity)
 
         def side_effect(handler_name, entity_name, user, entry):

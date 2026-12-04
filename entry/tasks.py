@@ -64,6 +64,7 @@ from job.params import (
     BulkEditRollbackSkip,
     CopyEntryParams,
     CreateEntryV2Params,
+    DeleteEntryV2Params,
     DoCopyEntryParams,
     EmptyParams,
     EntryV2Params,
@@ -1277,13 +1278,18 @@ def edit_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus:
 @register_job_task(JobOperation.DELETE_ENTRY_V2)
 @app.task(bind=True)
 @may_schedule_until_job_is_ready
-def delete_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus:
-    job.get_typed_params(EmptyParams)
+def delete_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus | tuple[JobStatus, str, None]:
+    params = job.get_typed_params(DeleteEntryV2Params)
     if job.target is None:
         return JobStatus.ERROR
-    entry: Entry | None = Entry.objects.filter(id=job.target.id, is_active=True).first()
+    entry: Entry | None = (
+        Entry.objects.select_related("schema").filter(id=job.target.id, is_active=True).first()
+    )
     if not entry:
         return JobStatus.ERROR
+
+    if params.is_bulk and entry.schema.bulk_operations_blocked:
+        return JobStatus.ERROR, "Bulk deletion is disabled for this model.", None
 
     # register operation History for deleting entry
     job.user.seth_entry_del(entry)
@@ -1312,11 +1318,15 @@ def bulk_update_entries(
     params = job.get_typed_params(BulkEditParams)
     job_params = params.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
-    target_attr = EntityAttr.objects.filter(
-        id=job_params["value"]["id"], parent_entity_id=job_params["modelid"]
-    ).first()
+    target_attr = (
+        EntityAttr.objects.select_related("parent_entity")
+        .filter(id=job_params["value"]["id"], parent_entity_id=job_params["modelid"])
+        .first()
+    )
     if target_attr is None:
         return JobStatus.ERROR, "The attribute does not belong to the specified model.", None
+    if target_attr.parent_entity.bulk_operations_blocked:
+        return JobStatus.ERROR, "Bulk updates are disabled for this model.", None
 
     # Selected items are constrained to the user's searchable items in this model.
     # Without an explicit selection, retain the existing filter-based bulk edit.

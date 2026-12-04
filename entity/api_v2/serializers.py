@@ -790,6 +790,7 @@ class EntityUpdateData(TypedDict, total=False):
     item_name_pattern: str
     item_name_type: str
     is_toplevel: bool
+    bulk_operations_readonly: bool
     # nested lists carry deserialized dicts, not Serializer instances
     attrs: list[dict[str, Any]]
     webhooks: list[dict[str, Any]]
@@ -1232,6 +1233,7 @@ class EntityCreateSerializer(EntitySerializer):
 
 class EntityUpdateSerializer(EntitySerializer):
     is_toplevel = serializers.BooleanField(write_only=True, required=False)
+    bulk_operations_readonly = serializers.BooleanField(write_only=True, required=False)
     attrs = serializers.ListField(
         child=EntityAttrUpdateSerializer(), write_only=True, required=False, default=[]
     )
@@ -1252,6 +1254,7 @@ class EntityUpdateSerializer(EntitySerializer):
             "item_name_pattern",
             "item_name_type",
             "is_toplevel",
+            "bulk_operations_readonly",
             "attrs",
             "webhooks",
             "isolation_rules",
@@ -1340,7 +1343,14 @@ class EntityUpdateSerializer(EntitySerializer):
         ):
             entity.item_name_type = validated_data["item_name_type"]
             updated_fields.append("item_name_type")
+        if (
+            "bulk_operations_readonly" in validated_data
+            and entity.bulk_operations_readonly != validated_data["bulk_operations_readonly"]
+        ):
+            entity.bulk_operations_readonly = validated_data["bulk_operations_readonly"]
+            updated_fields.append("bulk_operations_readonly")
         if len(updated_fields) > 0:
+            entity._history_user = user
             entity.save(update_fields=updated_fields)
         else:
             entity.save_without_historical_record()
@@ -1412,6 +1422,10 @@ class EntityDetailAttributeSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class EntityDetailSerializer(EntityListSerializer):
+    bulk_operations_readonly = serializers.BooleanField(
+        source="bulk_operations_blocked", read_only=True
+    )
+    bulk_operations_readonly_required = serializers.BooleanField(read_only=True)
     attrs = serializers.SerializerMethodField(method_name="get_attrs")
     webhooks = WebhookSerializer(many=True)
     isolation_rules = IsolationParentSerializer(many=True, read_only=True)
@@ -1428,6 +1442,8 @@ class EntityDetailSerializer(EntityListSerializer):
             "item_name_type",
             "status",
             "is_toplevel",
+            "bulk_operations_readonly",
+            "bulk_operations_readonly_required",
             "attrs",
             "webhooks",
             "isolation_rules",

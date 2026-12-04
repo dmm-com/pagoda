@@ -65,6 +65,57 @@ class ViewTest(AironeViewTest):
 
         return resp
 
+    @patch.object(Job, "run")
+    def test_model_bulk_operations_policy_can_be_enabled_and_disabled(self, run):
+        entity = self.create_entity(
+            self.user, "Bulk policy", attrs=[{"name": "Value", "type": AttrType.STRING}]
+        )
+        entry = self.add_entry(self.user, "Example", entity)
+        attr = entity.attrs.get(name="Value")
+        model_url = f"/entity/api/v2/{entity.id}/"
+        update_data = {"modelid": entity.id, "value": {"id": attr.id, "value": "changed"}}
+        delete_url = f"/entry/api/v2/bulk_delete/?ids={entry.id}"
+
+        response = self.client.put(
+            model_url, {"bulk_operations_readonly": True}, "application/json"
+        )
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertTrue(self.client.get(model_url).json()["bulk_operations_readonly"])
+        self.assertIn(entity.id, Entity.bulk_readonly_models().values_list("pk", flat=True))
+        self.assertTrue(entity.history.order_by("-history_date").first().bulk_operations_readonly)
+
+        run.reset_mock()
+        self.assertEqual(
+            self.client.put("/entry/api/v2/bulk/", update_data, "application/json").status_code, 403
+        )
+        self.assertEqual(self.client.delete(delete_url).status_code, 403)
+        run.assert_not_called()
+
+        response = self.client.put(
+            model_url, {"bulk_operations_readonly": False}, "application/json"
+        )
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertFalse(self.client.get(model_url).json()["bulk_operations_readonly"])
+        self.assertNotIn(entity.id, Entity.bulk_readonly_models().values_list("pk", flat=True))
+        self.assertEqual(
+            self.client.put("/entry/api/v2/bulk/", update_data, "application/json").status_code, 202
+        )
+        self.assertEqual(self.client.delete(delete_url).status_code, 204)
+
+    @patch(
+        "airone.lib.custom_view.bulk_readonly_entity_names", return_value=frozenset({"test-entity"})
+    )
+    @patch.object(Job, "run")
+    def test_required_bulk_operations_policy_cannot_be_disabled(self, _, __):
+        model_url = f"/entity/api/v2/{self.entity.id}/"
+        response = self.client.put(
+            model_url, {"bulk_operations_readonly": False}, "application/json"
+        )
+        self.assertEqual(response.status_code, 202, response.content)
+        self.assertTrue(self.client.get(model_url).json()["bulk_operations_readonly"])
+        self.assertTrue(self.client.get(model_url).json()["bulk_operations_readonly_required"])
+        self.assertIn(self.entity.id, Entity.bulk_readonly_models().values_list("pk", flat=True))
+
     def test_retrieve_entity(self):
         self.entity.attrs.all().delete()
         self.entity.webhooks.all().delete()
@@ -75,6 +126,8 @@ class ViewTest(AironeViewTest):
             {
                 "id": self.entity.id,
                 "is_toplevel": False,
+                "bulk_operations_readonly": False,
+                "bulk_operations_readonly_required": False,
                 "item_name_pattern": "",
                 "item_name_type": "US",
                 "name": "test-entity",
@@ -555,7 +608,10 @@ class ViewTest(AironeViewTest):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()["attrs"][0]["is_writable"])
 
-    @mock.patch("airone.lib.custom_view.is_custom", mock.Mock(return_value=True))
+    @mock.patch(
+        "airone.lib.custom_view.is_custom",
+        mock.Mock(side_effect=lambda handler_name, *args: handler_name == "get_entity_attr"),
+    )
     @mock.patch("airone.lib.custom_view.call_custom")
     def test_retrieve_entity_with_customview(self, mock_call_custom):
         def side_effect(handler_name, entity_name, entity, entity_attrs):
