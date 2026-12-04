@@ -193,7 +193,7 @@ export const AttrStatsModal: FC<Props> = ({
           const nextCounts = new Map(base.counts);
           for (const row of results.values) {
             const attr = row.attrs[attrname];
-            if (!attr || !attr.isReadable) continue;
+            if (!attr?.isReadable || attr.value == null) continue;
             const key =
               attrValueToKey(attr.value, attrType) ||
               translate("entry.attrStats.blank");

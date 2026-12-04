@@ -103,6 +103,20 @@ describe("AttributeValue", () => {
     ).toHaveTextContent("object1");
   });
 
+  test("should render an unindexed boolean as blank and false as unchecked", () => {
+    const type = EntryAttributeTypeTypeEnum.BOOLEAN;
+    const { rerender } = render(
+      <AttributeValue attrInfo={{ type, value: null }} />,
+      { wrapper: TestWrapper },
+    );
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+
+    rerender(
+      <AttributeValue attrInfo={{ type, value: { asBoolean: false } }} />,
+    );
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+  });
+
   test("should show named-object typed value", async () => {
     const attrInfo = {
       type: EntryAttributeTypeTypeEnum.NAMED_OBJECT,

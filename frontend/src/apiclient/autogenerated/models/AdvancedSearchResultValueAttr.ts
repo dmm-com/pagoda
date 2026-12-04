@@ -38,7 +38,7 @@ export interface AdvancedSearchResultValueAttr {
    * @type {EntryAttributeValue}
    * @memberof AdvancedSearchResultValueAttr
    */
-  value: EntryAttributeValue;
+  value: EntryAttributeValue | null;
   /**
    *
    * @type {boolean}

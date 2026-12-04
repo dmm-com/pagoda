@@ -1824,7 +1824,7 @@ class AdvancedSearchSerializer(serializers.Serializer[Any]):
 
 class AdvancedSearchResultValueAttrSerializer(serializers.Serializer[Any]):
     type = serializers.IntegerField()
-    value = EntryAttributeValueSerializer()
+    value = EntryAttributeValueSerializer(allow_null=True)
     is_readable = serializers.BooleanField()
 
 

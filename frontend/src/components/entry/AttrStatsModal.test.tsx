@@ -20,7 +20,7 @@ import { aironeApiClient } from "repository/AironeApiClient";
 const ATTR_NAME = "Status";
 
 const row = (
-  value: EntryAttributeValue,
+  value: EntryAttributeValue | null,
   isReadable = true,
   attrName = ATTR_NAME,
 ): AdvancedSearchResultValue =>
@@ -83,10 +83,11 @@ describe("AttrStatsModal", () => {
         row({ asString: "Beta" }),
         row({ asString: "ignored" }, false),
         row({ asString: "other attribute" }, true, "Other"),
+        row(null),
       ]),
     );
 
-    renderModal({ totalCount: 5 });
+    renderModal({ totalCount: 6 });
 
     await screen.findByText("Beta");
     expect(advancedSearch).toHaveBeenCalledTimes(1);
@@ -110,7 +111,7 @@ describe("AttrStatsModal", () => {
     expect(within(rows[0]).getByText("Beta")).toBeInTheDocument();
     expect(within(rows[0]).getByText("2")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Alpha")).toBeInTheDocument();
-    expect(screen.getByText("5 / 5 件")).toBeInTheDocument();
+    expect(screen.getByText("6 / 6 件")).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
