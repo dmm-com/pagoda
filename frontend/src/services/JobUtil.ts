@@ -14,7 +14,26 @@ export const isExportJob = (operation: number | undefined): boolean =>
   operation === JobOperations.EXPORT_ENTRY_V2 ||
   operation === JobOperations.EXPORT_SEARCH_RESULT_V2 ||
   operation === JobOperations.EXPORT_CONFIGURATION_V2 ||
-  operation === JobOperations.EXPORT_JOB_HISTORY;
+  operation === JobOperations.EXPORT_JOB_HISTORY ||
+  getCustomJobOperation(operation)?.downloadable === true;
+
+const CANCELABLE_JOB_OPERATIONS = new Set<number>([
+  JobOperations.CREATE_ENTRY,
+  JobOperations.COPY_ENTRY,
+  JobOperations.IMPORT_ENTRY,
+  JobOperations.IMPORT_ENTRY_V2,
+  JobOperations.EXPORT_ENTRY,
+  JobOperations.EXPORT_ENTRY_V2,
+  JobOperations.REGISTER_REFERRALS,
+  JobOperations.EXPORT_SEARCH_RESULT,
+  JobOperations.EXPORT_SEARCH_RESULT_V2,
+  JobOperations.EXPORT_JOB_HISTORY,
+  JobOperations.BULK_EDIT_ENTRY,
+]);
+
+export const isCancelableJob = (operation: number | undefined): boolean =>
+  (operation !== undefined && CANCELABLE_JOB_OPERATIONS.has(operation)) ||
+  getCustomJobOperation(operation)?.cancelable === true;
 
 export const jobStatusLabel = (jobStatus: number | undefined): string => {
   switch (jobStatus) {
@@ -37,11 +56,23 @@ export const jobStatusLabel = (jobStatus: number | undefined): string => {
   }
 };
 
-interface CustomJobOperationType {
+export interface CustomJobOperationType {
   operation: number;
   label: string;
+  downloadable?: boolean;
+  cancelable?: boolean;
 }
 let customJobOperations: CustomJobOperationType[] = [];
+
+const getCustomJobOperation = (operation: number | undefined) => {
+  if (
+    operation === undefined ||
+    Object.values(JobOperations).includes(operation)
+  ) {
+    return undefined;
+  }
+  return customJobOperations.find((item) => item.operation === operation);
+};
 
 export const setCustomJobOperations = (
   customCondition: CustomJobOperationType[],

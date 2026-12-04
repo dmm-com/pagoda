@@ -364,6 +364,7 @@ def filter_jobs(user: User, params: Mapping[str, str]) -> QuerySet[Job]:
     query &= ~Q(operation__in=Job.HIDDEN_OPERATIONS)
     query &= Q(
         Q(operation__in=targetless_visible_operations, target__isnull=True)
+        | Q(operation__in=Job.DOWNLOADABLE_OPERATIONS, target__isnull=True)
         | Q(target__isnull=False, target__is_active=True)
     )
 

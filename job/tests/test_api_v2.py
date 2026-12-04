@@ -135,6 +135,31 @@ class ViewTest(AironeViewTest):
         self.assertIn(b"job_id,message", download.content)
         self.assertEqual(self.client.get(f"/job/api/v2/{role_job.id}/download").status_code, 400)
 
+    def test_targetless_downloadable_custom_job_is_visible_only_to_owner(self):
+        user = self.guest_login()
+        operation = 99001
+        job = Job.objects.create(
+            user=user, operation=operation, status=JobStatus.DONE, text="result.csv"
+        )
+        unrelated = Job.objects.create(
+            user=user, operation=99002, status=JobStatus.DONE, text="unrelated"
+        )
+        with patch.object(
+            Job, "DOWNLOADABLE_OPERATIONS", [*Job.DOWNLOADABLE_OPERATIONS, operation]
+        ):
+            response = self.client.get("/job/api/v2/jobs")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(job.id, [row["id"] for row in response.json()["results"]])
+            self.assertNotIn(unrelated.id, [row["id"] for row in response.json()["results"]])
+            filtered = self.client.get(
+                "/job/api/v2/jobs", {"operation": operation, "job_id": job.id, "limit": 1}
+            )
+            self.assertEqual(filtered.json()["count"], 1)
+            self.assertEqual([row["id"] for row in filtered.json()["results"]], [job.id])
+            self.admin_login()
+            response = self.client.get("/job/api/v2/jobs")
+            self.assertNotIn(job.id, [row["id"] for row in response.json()["results"]])
+
     def test_get_jobs(self):
         user = self.guest_login()
 
