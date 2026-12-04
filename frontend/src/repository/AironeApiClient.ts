@@ -370,6 +370,7 @@ class AironeApiClient {
     webhooks: Array<WebhookCreateUpdate>,
     isolationRules: Array<IsolationParentCreateUpdate> = [],
     deleteChainExcludeEntities: Array<number> = [],
+    bulkOperationsReadonly?: boolean,
   ): Promise<void> {
     await this.entity.entityApiV2Update(
       {
@@ -384,6 +385,7 @@ class AironeApiClient {
           webhooks: webhooks,
           isolationRules: isolationRules,
           deleteChainExcludeEntities: deleteChainExcludeEntities,
+          bulkOperationsReadonly: bulkOperationsReadonly,
         },
       },
       {

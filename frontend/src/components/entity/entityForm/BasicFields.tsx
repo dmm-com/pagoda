@@ -2,6 +2,7 @@ import {
   Autocomplete,
   Box,
   Checkbox,
+  FormControlLabel,
   MenuItem,
   Select,
   Table,
@@ -29,12 +30,14 @@ interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Array<{ id: number; name: string }>;
+  bulkOperationsPolicy?: "editable" | "required";
 }
 
 export const BasicFields: FC<Props> = ({
   control,
   referralEntities,
   setValue,
+  bulkOperationsPolicy,
 }) => {
   const { t } = useTranslation();
   const currItemNameType = useWatch({ control, name: "itemNameType" });
@@ -205,6 +208,37 @@ export const BasicFields: FC<Props> = ({
               />
             </TableCell>
           </StyledTableRow>
+          {bulkOperationsPolicy && (
+            <StyledTableRow>
+              <TableCell>{t("entity.form.bulkOperationsLabel")}</TableCell>
+              <TableCell>
+                <Controller
+                  name="bulkOperationsReadonly"
+                  control={control}
+                  defaultValue={false}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={field.value ?? false}
+                          disabled={bulkOperationsPolicy === "required"}
+                          onChange={(event) =>
+                            field.onChange(event.target.checked)
+                          }
+                        />
+                      }
+                      label={t("entity.form.bulkOperationsReadonly")}
+                    />
+                  )}
+                />
+                {bulkOperationsPolicy === "required" && (
+                  <Typography variant="body2" color="text.secondary">
+                    {t("entity.form.bulkOperationsRequired")}
+                  </Typography>
+                )}
+              </TableCell>
+            </StyledTableRow>
+          )}
           <StyledTableRow>
             <TableCell>{t("entity.form.deleteChainExcludeLabel")}</TableCell>
             <TableCell>

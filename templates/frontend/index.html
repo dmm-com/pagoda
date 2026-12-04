@@ -44,6 +44,7 @@
               webhook: {{ airone_flags.WEBHOOK|yesno:"true,false" }},
           },
           frontendPluginEntityOverrides: {{ airone.FRONTEND_PLUGIN_ENTITY_OVERRIDES|safe }},
+          bulkReadonlyEntityIds: [{{ bulk_readonly_entity_ids|join:", " }}],
       };
     </script>
     <script src="/static/js/ui.js"></script>

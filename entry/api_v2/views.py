@@ -1225,6 +1225,8 @@ class EntryBulkUpdateAPI(generics.UpdateAPIView[Any]):
         )
         if not model:
             return Response("There is no model that is specified by modelid.", status=400)
+        if model.bulk_operations_blocked:
+            raise PermissionDenied("Bulk updates are disabled for this model.")
 
         target_attr = model.attrs.filter(id=serializer.validated_data["value"]["id"]).first()
         if target_attr is None:
@@ -1533,12 +1535,14 @@ class EntryBulkDeleteAPI(generics.DestroyAPIView[Any]):
         user = cast("User", request.user)
         if not all([user.has_permission(e, ACLType.Writable) for e in entries]):
             raise PermissionDenied("deleting some entries is not allowed")
+        if entries.filter(schema_id__in=Entity.bulk_readonly_models().values("id")).exists():
+            raise PermissionDenied("Bulk deletion is disabled for one or more selected models.")
 
         # Run jobs that delete user specified Items
         first_entry = entries.first()
         target_model = first_entry.schema if first_entry else None
         for entry in entries:
-            job: Job = Job.new_delete_entry_v2(user, entry)
+            job: Job = Job.new_delete_entry_v2(user, entry, params={"is_bulk": True})
             job.run()
 
         # Run jobs that delete rest of Items of same Model
@@ -1569,7 +1573,7 @@ class EntryBulkDeleteAPI(generics.DestroyAPIView[Any]):
                 is_active=True,
             ).exclude(id__in=ids)
             for entry in entries:
-                another_job: Job = Job.new_delete_entry_v2(user, entry)
+                another_job: Job = Job.new_delete_entry_v2(user, entry, params={"is_bulk": True})
                 another_job.run()
 
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -202,6 +202,7 @@ exports[`should match snapshot 1`] = `
                         scope="col"
                       >
                         <button
+                          aria-label="すべて選択"
                           class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-5ws45t-MuiButtonBase-root-MuiIconButton-root"
                           tabindex="0"
                           type="button"
@@ -618,6 +619,7 @@ exports[`should match snapshot 1`] = `
                       scope="col"
                     >
                       <button
+                        aria-label="すべて選択"
                         class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-5ws45t-MuiButtonBase-root-MuiIconButton-root"
                         tabindex="0"
                         type="button"
