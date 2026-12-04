@@ -120,45 +120,45 @@ describe("EditEntityPage", () => {
     expect(result).toMatchSnapshot();
   });
 
-  test.each([true, false])(
-    "saves the model bulk operations policy as %s",
-    async (readonly) => {
-      let submitted: unknown;
-      server.use(
-        http.get("http://localhost/entity/api/v2/1/", () =>
-          HttpResponse.json({ ...entity, bulk_operations_readonly: !readonly }),
-        ),
-        http.put("http://localhost/entity/api/v2/1/", async ({ request }) => {
-          submitted = await request.json();
-          return new HttpResponse(null, { status: 202 });
-        }),
-      );
-      const router = createMemoryRouter(
-        [
-          { path: editEntityPath(":entityId"), element: <EntityEditPage /> },
-          { path: "/ui/entities/1/entries", element: <div>Items</div> },
-        ],
-        { initialEntries: [editEntityPath(1)] },
-      );
-      ServerContext.getInstance()?.setBulkOperationsReadonly(1, !readonly);
-      render(<RouterProvider router={router} />, {
-        wrapper: TestWrapperWithoutRoutes,
-      });
-      const checkbox = await screen.findByRole("checkbox", {
-        name: "一括更新・一括削除を禁止する",
-      });
-      expect(checkbox).toHaveProperty("checked", !readonly);
-      fireEvent.click(checkbox);
-      const save = screen.getByRole("button", { name: "保存" });
-      await waitFor(() => expect(save).toBeEnabled());
-      fireEvent.click(save);
-      expect(await screen.findByText("Items")).toBeInTheDocument();
-      expect(submitted).toMatchObject({ bulk_operations_readonly: readonly });
-      expect(ServerContext.getInstance()?.bulkReadonlyEntityIds.has(1)).toBe(
-        readonly,
-      );
-    },
-  );
+  test.each([
+    true,
+    false,
+  ])("saves the model bulk operations policy as %s", async (readonly) => {
+    let submitted: unknown;
+    server.use(
+      http.get("http://localhost/entity/api/v2/1/", () =>
+        HttpResponse.json({ ...entity, bulk_operations_readonly: !readonly }),
+      ),
+      http.put("http://localhost/entity/api/v2/1/", async ({ request }) => {
+        submitted = await request.json();
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: editEntityPath(":entityId"), element: <EntityEditPage /> },
+        { path: "/ui/entities/1/entries", element: <div>Items</div> },
+      ],
+      { initialEntries: [editEntityPath(1)] },
+    );
+    ServerContext.getInstance()?.setBulkOperationsReadonly(1, !readonly);
+    render(<RouterProvider router={router} />, {
+      wrapper: TestWrapperWithoutRoutes,
+    });
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "一括更新・一括削除を禁止する",
+    });
+    expect(checkbox).toHaveProperty("checked", !readonly);
+    fireEvent.click(checkbox);
+    const save = screen.getByRole("button", { name: "保存" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    expect(await screen.findByText("Items")).toBeInTheDocument();
+    expect(submitted).toMatchObject({ bulk_operations_readonly: readonly });
+    expect(ServerContext.getInstance()?.bulkReadonlyEntityIds.has(1)).toBe(
+      readonly,
+    );
+  });
 
   test("shows required bulk operations restrictions as read-only", async () => {
     server.use(
