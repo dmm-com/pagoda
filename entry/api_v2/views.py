@@ -800,8 +800,8 @@ class AdvancedSearchAPI(generics.GenericAPIView[Any]):
         for entry in resp.ret_values:
             entry.attrs = {name: convert_attr(attr) for name, attr in entry.attrs.items()}
             if entry.is_readable:
-                for name, attr in attrs_by_entity.get(entry.entity["id"], {}).items():
-                    entry.attrs.setdefault(name, attr)
+                for name, result_attr in attrs_by_entity.get(entry.entity["id"], {}).items():
+                    entry.attrs.setdefault(name, result_attr)
             entry.joined_attrs = {
                 name: {"values": [convert_attr(attr) for attr in attrs["values"]]}
                 for name, attrs in entry.joined_attrs.items()
