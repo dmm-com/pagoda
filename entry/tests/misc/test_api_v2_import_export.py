@@ -24,7 +24,7 @@ from entity.models import Entity, EntityAttr
 from entry import tasks
 from entry.models import Attribute, AttributeValue, Entry
 from entry.services import AdvancedSearchService, resolve_import_entry_references
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 from group.models import Group
 from job.models import Job, JobOperation, JobStatus
 from job.params import ImportedAttribute, ImportedEntry, ImportEntryParams

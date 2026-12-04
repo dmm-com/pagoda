@@ -9,7 +9,7 @@ from airone.lib.types import AttrType
 from common.lib.import_detector import ImportType
 from entity.models import EntityAttr
 from entry import tasks
-from entry.tests.test_api_v2 import BaseViewTest
+from entry.tests.api.test_api_v2 import BaseViewTest
 from job.models import Job
 
 
@@ -331,35 +331,28 @@ class ViewTest(BaseViewTest):
 
     def test_join_attr_keeps_fetching_until_page_is_full(self):
         """Join filtering must fill a 100-row page from later ES candidate pages."""
-        non_matching_refs = [
-            self.add_entry(
-                self.user,
-                f"non-matching-ref-{i:03d}",
-                self.ref_entity,
-                values={"val": ""},
-            )
-            for i in range(10)
-        ]
-        matching_refs = [
-            self.add_entry(
-                self.user,
-                f"matching-ref-{i:03d}",
-                self.ref_entity,
-                values={"val": "matched"},
-            )
-            for i in range(100)
-        ]
+        ref_entity = self.create_entity(
+            self.user, "Paging targets", attrs=[{"name": "val", "type": AttrType.STRING}]
+        )
+        source_entity = self.create_entity(
+            self.user,
+            "Paging sources",
+            attrs=[{"name": "ref", "type": AttrType.OBJECT, "ref": ref_entity}],
+        )
+        non_matching_ref = self.add_entry(self.user, "non-matching", ref_entity)
+        matching_ref = self.add_entry(self.user, "matching", ref_entity, values={"val": "matched"})
 
-        for i, ref_entry in enumerate(non_matching_refs + matching_refs):
+        for i in range(110):
+            ref_entry = non_matching_ref if i < 10 else matching_ref
             self.add_entry(
                 self.user,
                 f"entry-{i:03d}",
-                self.entity,
+                source_entity,
                 values={"ref": ref_entry.id},
             )
 
         params = {
-            "entities": [self.entity.id],
+            "entities": [source_entity.id],
             "attrinfo": [{"name": "ref"}],
             "entry_limit": 100,
             "join_attrs": [
