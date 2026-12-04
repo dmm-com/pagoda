@@ -54,7 +54,7 @@ export const entityMessages = defineMessages({
     "entity.form.autoNameEmptyPreview":
       "（自動命名が設定された属性がありません）",
     "entity.form.itemNamePatternLabel": "アイテム名の許可パターン",
-    "entity.form.bulkOperationsLabel": "一括操作",
+    "entity.form.bulkOperationsLabel": "高度な検索での一括操作",
     "entity.form.bulkOperationsReadonly": "一括更新・一括削除を禁止する",
     "entity.form.bulkOperationsRequired":
       "このモデルでは一括操作の制限が必須です。",
