@@ -167,11 +167,13 @@ const ElemSelect: FC<{
 interface Props {
   attrInfo: {
     type: number;
-    value: EntryAttributeValue;
+    value: EntryAttributeValue | null;
   };
 }
 
 export const AttributeValue: FC<Props> = ({ attrInfo }) => {
+  if (attrInfo.value == null) return null;
+
   switch (attrInfo.type) {
     case EntryAttributeTypeTypeEnum.OBJECT:
       return (

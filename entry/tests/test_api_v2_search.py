@@ -1213,6 +1213,41 @@ class ViewTest(BaseViewTest):
                     [row["entry"]["name"] for row in resp.json()["values"]], [expected]
                 )
 
+    def test_advanced_search_includes_attributes_added_after_indexing(self):
+        entry = self.add_entry(self.user, "indexed-entry", self.entity, values={"val": "indexed"})
+        for name, attr_type in (
+            ("new_boolean", AttrType.BOOLEAN),
+            ("new_named_object", AttrType.NAMED_OBJECT),
+        ):
+            EntityAttr.objects.create(
+                name=name, type=attr_type, parent_entity=self.entity, created_user=self.user
+            )
+
+        for is_output_all in (False, True):
+            with self.subTest(is_output_all=is_output_all):
+                resp = self._post_advanced_search(
+                    {
+                        "entities": [self.entity.id],
+                        "attrinfo": [{"name": "val"}, {"name": "new_boolean"}],
+                        "is_output_all": is_output_all,
+                    }
+                )
+                self.assertEqual(resp.status_code, status.HTTP_200_OK)
+                (row,) = resp.json()["values"]
+                self.assertEqual(row["entry"]["id"], entry.id)
+                self.assertEqual(row["attrs"]["val"]["value"], {"as_string": "indexed"})
+                self.assertEqual(
+                    row["attrs"]["new_boolean"],
+                    {"type": AttrType.BOOLEAN, "is_readable": True, "value": None},
+                )
+                if is_output_all:
+                    self.assertEqual(
+                        row["attrs"]["new_named_object"],
+                        {"type": AttrType.NAMED_OBJECT, "is_readable": True, "value": None},
+                    )
+                else:
+                    self.assertNotIn("new_named_object", row["attrs"])
+
     def _seed_sort_entries(self):
         """Create three entries with distinct values across string/object/date attrs.
 
