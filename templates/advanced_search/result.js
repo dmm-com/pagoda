@@ -1,21 +1,23 @@
+function search_result_link(href, label) {
+  return $('<a>').attr('href', href).text(label);
+}
+
 function make_attr_elem(attr, hint_attr) {
   var new_elem = $('<td>').attr('id', hint_attr);
 
   function get_named_column(value) {
     var key = Object.keys(value)[0];
     var ref_value = value[key];
+    var ref_column = $('<div class="col">');
 
-    var value_str = '';
     if (ref_value) {
-      value_str = `<a href='/entry/show/${ ref_value.id }/'>${ ref_value.name }</a>`;
+      ref_column.append(search_result_link('/entry/show/' + ref_value.id + '/', ref_value.name));
     }
 
-    return `<div class='row'> \
-              <div class='col'> \
-                <p class='url_conv'>${ key ?? '' }</p> \
-              </div> \
-              <div class='col'>${ value_str }</div> \
-            </div>`;
+    return $('<div class="row">').append(
+      $('<div class="col">').append($('<p class="url_conv">').text(key ?? '')),
+      ref_column
+    );
   }
 
   if (attr && attr.is_readable == false) {
@@ -35,30 +37,30 @@ function make_attr_elem(attr, hint_attr) {
 
       case {{ attr_type.object }}:
         if (attr.value) {
-          new_elem.append($(`<a href='/entry/show/${ attr.value.id }/'>${ attr.value.name }</a>`));
+          new_elem.append(search_result_link('/entry/show/' + attr.value.id + '/', attr.value.name));
         }
         break;
 
       case {{ attr_type.group }}:
         if (attr.value) {
-          new_elem.append($(`<a href='/group/'>${ attr.value.name }</a>`));
+          new_elem.append(search_result_link('/group/', attr.value.name));
         }
         break;
 
       case {{ attr_type.role }}:
         if (attr.value) {
-          new_elem.append($(`<a href='/role/edit/${ attr.value.id }'>${ attr.value.name }</a>`));
+          new_elem.append(search_result_link('/role/edit/' + attr.value.id, attr.value.name));
         }
         break;
 
       case {{ attr_type.named_object }}:
-        new_elem.append($(get_named_column(attr.value)));
+        new_elem.append(get_named_column(attr.value));
         break;
 
       case {{ attr_type.array_string }}:
         var elem_ul = $("<ul class='list-group'/>");
         for(var value of attr.value) {
-          elem_ul.append($(`<li class='list-group-item'>${ value }</li>`));
+          elem_ul.append($('<li class="list-group-item">').text(value));
         }
         new_elem.append(elem_ul);
         break;
@@ -67,7 +69,7 @@ function make_attr_elem(attr, hint_attr) {
         var elem_ul = $("<ul class='list-group'/>");
         for(var value of attr.value) {
           if(value) {
-            elem_ul.append($(`<li class='list-group-item'><a href='/entry/show/${ value.id }/'>${ value.name }</a></li>`));
+            elem_ul.append($('<li class="list-group-item">').append(search_result_link('/entry/show/' + value.id + '/', value.name)));
           } else {
             elem_ul.append($(`<li class='list-group-item' />`));
           }
@@ -78,7 +80,7 @@ function make_attr_elem(attr, hint_attr) {
       case {{ attr_type.array_named_object }}:
         var elem_ul = $("<ul class='list-group'/>");
         for(var value of attr.value) {
-          elem_ul.append($(`<li class='list-group-item'>${ get_named_column(value) }</li>`));
+          elem_ul.append($('<li class="list-group-item">').append(get_named_column(value)));
         }
         new_elem.append(elem_ul);
         break;
@@ -87,7 +89,7 @@ function make_attr_elem(attr, hint_attr) {
         var elem_ul = $("<ul class='list-group'/>");
         for(var value of attr.value) {
           if(value) {
-            elem_ul.append($(`<li class='list-group-item'><a href='/group/'>${ value.name }</a></li>`));
+            elem_ul.append($('<li class="list-group-item">').append(search_result_link('/group/', value.name)));
           } else {
             elem_ul.append($(`<li class='list-group-item' />`));
           }
@@ -99,7 +101,7 @@ function make_attr_elem(attr, hint_attr) {
         var elem_ul = $("<ul class='list-group'/>");
         for(var value of attr.value) {
           if(value) {
-            elem_ul.append($(`<li class='list-group-item'><a href='/role/edit/${ value.id }'>${ value.name }</a></li>`));
+            elem_ul.append($('<li class="list-group-item">').append(search_result_link('/role/edit/' + value.id, value.name)));
           } else {
             elem_ul.append($(`<li class='list-group-item' />`));
           }
@@ -124,7 +126,9 @@ function reconstruct_tbody(results) {
   for(var result of results) {
     var new_elem_entry = $('<tr id=entryinfo/>');
 
-    new_elem_entry.append(`<th id=entry_name><a href='/entry/show/${ result.entry.id }/'>${ result.entry.name } [${ result.entity.name}]</a></th>`);
+    new_elem_entry.append($('<th id="entry_name">').append(
+      search_result_link('/entry/show/' + result.entry.id + '/', `${result.entry.name} [${result.entity.name}]`)
+    ));
 
     for (const hint_attr of hint_attrs) {
       if(result.is_readable == false){
@@ -138,8 +142,10 @@ function reconstruct_tbody(results) {
       let elem_ref_td = $('<td id=referral />');
       let elem_ref_ul = $("<ul class='list-group'/>");
 
-      for(let ref of result.referrals) {
-        elem_ref_ul.append($(`<li class='list-group-item'><a href='/entry/show/${ ref.id }/'>${ ref.name } / ${ ref.schema.name }</a></li>`));
+      for(let ref of result.referrals ?? []) {
+        elem_ref_ul.append($('<li class="list-group-item">').append(
+          search_result_link('/entry/show/' + ref.id + '/', `${ref.name} / ${ref.schema.name}`)
+        ));
       }
 
       elem_ref_td.append(elem_ref_ul)
