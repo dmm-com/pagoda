@@ -8,6 +8,10 @@ const testResultsDir = path.resolve(process.cwd(), "e2e", "test-results");
 export default defineConfig({
   testDir: ".",
   testMatch: /.*\.spec\.ts/,
+  testIgnore:
+    process.env.PAGODA_BUNDLE_DELIVERY === "1"
+      ? []
+      : "**/bundle-delivery.spec.ts",
   timeout: 30_000,
   expect: {
     timeout: 10_000,
