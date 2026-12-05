@@ -268,7 +268,10 @@ describe("CommonImportModal", () => {
   test("clears an earlier partial preview when retrying the preview", async () => {
     vi.mocked(aironeApiClient.startCommonImportPreview)
       .mockResolvedValueOnce({ jobIds: [42], errors: ["unknown model: Foo"] })
-      .mockResolvedValueOnce({ jobIds: [], errors: ["permission denied: Bar"] });
+      .mockResolvedValueOnce({
+        jobIds: [],
+        errors: ["permission denied: Bar"],
+      });
     vi.mocked(aironeApiClient.getJob).mockRejectedValueOnce(
       new Error("Preview polling failed"),
     );
