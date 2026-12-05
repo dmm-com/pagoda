@@ -10,8 +10,6 @@ from airone.lib.types import AttrType
 from entity.models import Entity
 from entry.models import Entry
 from entry.settings import CONFIG
-from group.models import Group
-from role.models import Role
 from user.models import User
 
 
@@ -60,7 +58,7 @@ class SearchReferralACLTest(TestCase):
             .referrals
         )
 
-    def test_entry_and_parent_acl_are_checked_from_database(self):
+    def test_referral_names_are_visible_without_entry_or_parent_access(self):
         expected = [
             {
                 "id": self.source.id,
@@ -73,7 +71,7 @@ class SearchReferralACLTest(TestCase):
             with self.subTest(object=type(obj).__name__):
                 obj.is_public = False
                 obj.save()
-                self.assertEqual(self.referrals(), [])
+                self.assertEqual(self.referrals(), expected)
                 obj.is_public = True
                 obj.save()
 
@@ -81,34 +79,6 @@ class SearchReferralACLTest(TestCase):
         self.target.is_public = False
         self.target.save(update_fields=["is_public"])
 
-        self.assertEqual(self.referrals(), [])
-
-    def test_group_role_grants_and_revocation_are_current(self):
-        self.source.is_public = False
-        self.source.save()
-        self.source_entity.is_public = False
-        self.source_entity.save()
-        group = Group.objects.create(name="readers")
-        self.user.groups.add(group)
-        role = Role.objects.create(name="reader role")
-        role.groups.add(group)
-        role.permissions.add(self.source.readable, self.source_entity.readable)
-        self.assertEqual(len(self.referrals()), 1)
-        role.permissions.remove(self.source_entity.readable)
-        self.assertEqual(self.referrals(), [])
-
-    def test_direct_role_grants_both_entry_and_parent(self):
-        self.source.is_public = False
-        self.source.save()
-        self.source_entity.is_public = False
-        self.source_entity.save()
-        role = Role.objects.create(name="direct reader")
-        role.users.add(self.user)
-        role.permissions.add(self.source.readable)
-        self.assertEqual(self.referrals(), [])
-        role.permissions.add(self.source_entity.readable)
-        self.assertEqual(len(self.referrals()), 1)
-        role.permissions.remove(self.source.readable)
         self.assertEqual(self.referrals(), [])
 
     def test_referral_order_and_hit_limit_are_preserved(self):
@@ -148,9 +118,6 @@ class SearchReferralACLTest(TestCase):
     def test_private_referral_queries_do_not_grow_with_unique_sources(self):
         self.source.is_public = False
         self.source.save()
-        role = Role.objects.create(name="batch readers")
-        role.users.add(self.user)
-        role.permissions.add(self.source.readable)
         with CaptureQueriesContext(connection) as small:
             self.assertEqual(len(self.referrals()), 1)
         sources = [self.source] + [
@@ -162,14 +129,13 @@ class SearchReferralACLTest(TestCase):
             )
             for i in range(12)
         ]
-        role.permissions.add(*(source.readable for source in sources[1:]))
         with CaptureQueriesContext(connection) as large:
             self.assertEqual(len(self.referrals(self.response(sources))), len(sources))
         self.assertLessEqual(len(large), len(small) + 1)
 
 
 class SearchReferralAPIACLTest(AironeViewTest):
-    def test_search_apis_filter_stale_referrals_using_current_acl(self):
+    def test_search_apis_show_referral_links_without_detail_access(self):
         user = self.guest_login()
         target_entity = self.create_entity(user, "targets")
         target = self.add_entry(user, "target", target_entity)
@@ -210,9 +176,12 @@ class SearchReferralAPIACLTest(AironeViewTest):
                     return result["values"][0]["referrals"]
 
                 self.assertEqual(search_referrals(), expected)
+                self.assertEqual(self.client.get(f"/entry/api/v2/{source.pk}/").status_code, 200)
                 for obj in (source, source_entity):
                     obj.is_public = False
                     obj.save()
-                    self.assertEqual(search_referrals(), [])
+                    self.assertEqual(search_referrals(), expected)
+                    detail = self.client.get(f"/entry/api/v2/{source.pk}/")
+                    self.assertEqual(detail.status_code, 403)
                     obj.is_public = True
                     obj.save()

@@ -1425,8 +1425,9 @@ def make_search_results(
             continue
         ordered_hits.append((entry, hit["_source"]))
 
-    # Resolve referral metadata and permissions from current database state in one batch.
-    readable_referrals: dict[int, AdvancedSearchResultRecordIdNamePair] = {}
+    # Referral links remain visible regardless of access to the linked item's details.
+    # Resolve active links and current names in one database query.
+    active_referrals: dict[int, AdvancedSearchResultRecordIdNamePair] = {}
     reader = ACLReader(user) if user is not None and hint_referral is not None else None
     if reader is not None:
         referral_ids = {
@@ -1438,12 +1439,11 @@ def make_search_results(
             id__in=referral_ids, is_active=True, schema__is_active=True
         ).select_related("schema")
         for referral in referral_entries:
-            if reader.has_permission(referral, ACLType.Readable):
-                readable_referrals[referral.id] = {
-                    "id": referral.id,
-                    "name": referral.name,
-                    "schema": {"id": referral.schema.id, "name": referral.schema.name},
-                }
+            active_referrals[referral.id] = {
+                "id": referral.id,
+                "name": referral.name,
+                "schema": {"id": referral.schema.id, "name": referral.schema.name},
+            }
 
     for entry, entry_info in ordered_hits:
         record = AdvancedSearchResultRecord(
@@ -1462,9 +1462,9 @@ def make_search_results(
                 record.referrals = []
                 if reader is not None and reader.has_permission(entry, ACLType.Readable):
                     record.referrals = [
-                        readable_referrals[referral["id"]]
+                        active_referrals[referral["id"]]
                         for referral in entry_info.get("referrals", [])
-                        if referral["id"] in readable_referrals
+                        if referral["id"] in active_referrals
                     ]
 
         # Check for has permission to Entry. But it will be omitted when user is None.
