@@ -137,6 +137,8 @@ export const ImportForm: FC<Props> = ({
     }
 
     setProcessing(true);
+    setPartial(undefined);
+    setErrorMessage("");
     setProgress(t("importForm.checkingChanges"));
     try {
       const result = await handlePreview(await readFileAsText(file));
@@ -156,6 +158,7 @@ export const ImportForm: FC<Props> = ({
       setErrorMessage("");
     } catch (e) {
       setPreview(undefined);
+      previewJobIds.current = [];
       await reportError(e, t("importForm.previewFailed"));
     } finally {
       setProcessing(false);

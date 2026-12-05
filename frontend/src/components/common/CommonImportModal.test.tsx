@@ -265,6 +265,43 @@ describe("CommonImportModal", () => {
     expect(aironeApiClient.importCommon).not.toHaveBeenCalled();
   });
 
+  test("clears an earlier partial preview when retrying the preview", async () => {
+    vi.mocked(aironeApiClient.startCommonImportPreview)
+      .mockResolvedValueOnce({ jobIds: [42], errors: ["unknown model: Foo"] })
+      .mockResolvedValueOnce({ jobIds: [], errors: ["permission denied: Bar"] });
+    vi.mocked(aironeApiClient.getJob).mockRejectedValueOnce(
+      new Error("Preview polling failed"),
+    );
+    vi.mocked(aironeApiClient.importCommon).mockResolvedValueOnce({
+      type: "entry",
+      jobIds: [43],
+      error: ["permission denied: Bar"],
+    });
+
+    render(<CommonImportModal {...defaultProps} />, { wrapper: TestWrapper });
+    selectFile("import.yaml");
+    const previewButton = screen.getByTestId("preview-import-file");
+    fireEvent.click(previewButton);
+
+    expect(await screen.findByText("unknown model: Foo")).toBeVisible();
+    await waitFor(() => expect(previewButton).toBeEnabled());
+    fireEvent.click(previewButton);
+
+    const modal = within(screen.getByRole("presentation"));
+    expect(await modal.findByText("permission denied: Bar")).toBeVisible();
+    expect(modal.queryByText("unknown model: Foo")).not.toBeInTheDocument();
+
+    fireEvent.click(getImportButton());
+    await waitFor(() =>
+      expect(aironeApiClient.importCommon).toHaveBeenCalledWith(
+        "[]",
+        false,
+        undefined,
+      ),
+    );
+    expect(await modal.findByRole("link", { name: /43/ })).toBeVisible();
+  });
+
   test("records success and reloads after all jobs are accepted", async () => {
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
