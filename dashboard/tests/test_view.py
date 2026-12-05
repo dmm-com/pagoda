@@ -1,12 +1,13 @@
 import errno
 import json
+import re
 from datetime import date, datetime, timezone
 from unittest.mock import Mock, mock_open, patch
 
 import yaml
 from django.urls import reverse
 
-from airone.lib.test import AironeViewTest
+from airone.lib.test import AironeViewTest, with_airone_settings
 from airone.lib.types import (
     AttrType,
 )
@@ -1204,6 +1205,94 @@ class ViewTest(AironeViewTest):
                     for cell in expected_cells
                 ),
             )
+
+    def create_searchable_entity(self):
+        entity = Entity.objects.create(name="search-entity", created_user=self.admin)
+        for name in ["first attribute", "second attribute"]:
+            EntityAttr.objects.create(
+                name=name,
+                type=AttrType.STRING,
+                created_user=self.admin,
+                parent_entity=entity,
+            )
+
+        return entity
+
+    def get_advanced_search_result(self, entity, params):
+        """Return the hint_attrs payload and the page without that data block.
+
+        The result page hands attribute names over to the browser as JSON data,
+        so they never have to be interpolated into executable markup.
+        """
+        resp = self.client.get(
+            reverse("dashboard:advanced_search_result"),
+            {"entity[]": [entity.id], **params},
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        body = resp.content.decode()
+        match = re.search(
+            r'<script id="advanced-search-hint-attrs" type="application/json">(.*?)</script>',
+            body,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+
+        payload = json.loads(match.group(1))
+        self.assertEqual(payload, resp.context["hint_attrs"])
+
+        return payload, body.replace(match.group(0), "")
+
+    def test_show_advanced_search_results_with_untrusted_attribute_names(self):
+        entity = self.create_searchable_entity()
+        names = [
+            "xss-trailing-backslash\\",
+            '</script><script id="xss-injected">alert(1)</script>',
+            '"><img id="xss-injected" src=x onerror=alert(1)>',
+            "xss-quotes-'\"-[]#.:&",
+            "xss-日本語-\u2028-\u2029-\n-end",
+        ]
+
+        for parameter in ["attr[]", "attrinfo"]:
+            for name in names:
+                with self.subTest(parameter=parameter, name=name):
+                    params = (
+                        {"attr[]": [name]}
+                        if parameter == "attr[]"
+                        else {"attrinfo": json.dumps([{"name": name}])}
+                    )
+                    payload, page = self.get_advanced_search_result(entity, params)
+                    self.assertEqual([x["name"] for x in payload], [name])
+
+                    # the name is data, so it must not reach any executable script
+                    for script in re.findall(r"<script[^>]*>(.*?)</script>", page, re.DOTALL):
+                        self.assertNotIn(name, script)
+                    self.assertNotIn('id="xss-injected"', page)
+
+    def test_show_advanced_search_results_with_multiple_attribute_filters(self):
+        entity = self.create_searchable_entity()
+        hints = [
+            {"name": "second attribute", "keyword": "needle '<&", "exact_match": True},
+            {"name": "first attribute", "keyword": "other", "exact_match": False},
+        ]
+
+        payload, _ = self.get_advanced_search_result(entity, {"attrinfo": json.dumps(hints)})
+        self.assertEqual([x["name"] for x in payload], [x["name"] for x in hints])
+        for actual, expected in zip(payload, hints):
+            self.assertEqual(actual["keyword"], expected["keyword"])
+            self.assertEqual(actual["exact_match"], expected["exact_match"])
+
+        payload, _ = self.get_advanced_search_result(entity, {"attr[]": [x["name"] for x in hints]})
+        self.assertEqual([x["name"] for x in payload], [x["name"] for x in hints])
+
+    @with_airone_settings({"LEGACY_UI_DISABLED": True})
+    def test_show_advanced_search_results_when_legacy_ui_is_disabled(self):
+        entity = self.create_searchable_entity()
+        resp = self.client.get(
+            reverse("dashboard:advanced_search_result"),
+            {"entity[]": [entity.id], "attr[]": ["first attribute"]},
+        )
+        self.assertEqual(resp.status_code, 404)
 
     @patch("entry.tasks.import_entries.delay", Mock(side_effect=entry_tasks.import_entries))
     @patch(
