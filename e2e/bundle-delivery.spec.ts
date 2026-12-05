@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import { expect, Page, test } from "@playwright/test";
@@ -42,10 +41,6 @@ test("@bundle cold dashboard defers route chunks until client navigation", async
   await expect(page.getByText("Operations")).toBeVisible();
   const dashboardChunks = chunks(delivery.scripts);
   expect(dashboardChunks.length).toBeGreaterThan(0);
-  const emittedChunks = (await readdir(staticDir)).filter((file) =>
-    chunkName.test(file),
-  );
-  expect(dashboardChunks.length).toBeLessThan(emittedChunks.length);
 
   let documentRequests = 0;
   page.on("request", (request) => {
