@@ -13,6 +13,8 @@ function createEntityDetail(
   return {
     note: "",
     isToplevel: false,
+    bulkOperationsReadonly: false,
+    bulkOperationsReadonlyRequired: false,
     webhooks: [],
     isolationRules: [],
     deleteChainExcludeEntities: [],

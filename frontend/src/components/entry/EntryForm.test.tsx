@@ -30,6 +30,8 @@ describe("EntryForm", () => {
     name: "test-entity",
     note: "",
     isToplevel: false,
+    bulkOperationsReadonly: false,
+    bulkOperationsReadonlyRequired: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [

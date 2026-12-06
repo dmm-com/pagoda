@@ -21,6 +21,8 @@ describe("ActionForm", () => {
     id: 1,
     name: "entity1",
     isToplevel: false,
+    bulkOperationsReadonly: false,
+    bulkOperationsReadonlyRequired: false,
     permission: ACLType.Full,
     attrs: [
       EntryAttributeTypeTypeEnum.STRING,
