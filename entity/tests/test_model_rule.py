@@ -56,6 +56,26 @@ class ModelRuleAPITest(AironeViewTest):
             ["new"],
         )
 
+    def test_attribute_order_is_saved(self):
+        params = {
+            "name": "ordered",
+            "attributes": [
+                {"name": "b", "type": AttrType.STRING},
+                {"name": "a", "type": AttrType.NUMBER},
+            ],
+        }
+        resp = self._post(RULE_API_URL, params)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        rule_id = resp.json()["id"]
+        self.assertEqual([a["name"] for a in resp.json()["attributes"]], ["b", "a"])
+
+        params["attributes"].reverse()
+        resp = self._post(f"{RULE_API_URL}{rule_id}/", params, method="put")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        resp = self.client.get(f"{RULE_API_URL}{rule_id}/")
+        self.assertEqual([a["name"] for a in resp.json()["attributes"]], ["a", "b"])
+
     def test_delete_rule_is_soft_delete(self):
         rule = ModelRule.objects.create(name="rule2", created_user=self.user)
 

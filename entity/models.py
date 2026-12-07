@@ -327,11 +327,15 @@ class ModelRuleAttribute(models.Model):
     )
     default_value = models.JSONField(null=True, blank=True, default=None)
 
+    # Position of the attribute in the rule; the order is kept as entered by the user
+    index = models.IntegerField(default=0)
+
     history = HistoricalRecords(m2m_fields=[referral])
 
     _history_user: Optional["User"]
 
     class Meta:
+        ordering = ["index", "id"]
         constraints = [
             models.UniqueConstraint(fields=["rule", "name"], name="unique_model_rule_attribute"),
         ]
@@ -403,7 +407,7 @@ class Entity(ACLBase):
             ModelRuleAttribute.objects.filter(rule__in=self.get_active_rules())
             .select_related("rule")
             .prefetch_related("referral")
-            .order_by("rule_id", "id")
+            .order_by("rule_id", "index", "id")
         )
 
     @classmethod

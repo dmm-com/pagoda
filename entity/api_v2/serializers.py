@@ -1216,12 +1216,14 @@ class ModelRuleSerializer(serializers.ModelSerializer[ModelRule]):
                 rule_attr._history_user = user
                 rule_attr.delete()
 
-        for attr_data in attributes_data:
+        # The submitted order is the order of the attributes in the rule
+        for position, attr_data in enumerate(attributes_data):
             referral = attr_data.pop("referral", [])
             found = existing.get(attr_data["name"])
             rule_attr = found if found is not None else ModelRuleAttribute(rule=rule)
             for key, value in attr_data.items():
                 setattr(rule_attr, key, value)
+            rule_attr.index = position
             rule_attr._history_user = user
             rule_attr.save()
             rule_attr.referral.set(referral)
