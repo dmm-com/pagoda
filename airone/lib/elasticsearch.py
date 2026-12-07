@@ -10,7 +10,7 @@ from elasticsearch.dsl.query import Bool, Exists, Ids, Match, Nested, Query, Ran
 from pydantic import BaseModel, SerializerFunctionWrapHandler, model_serializer
 from typing_extensions import TypedDict
 
-from airone.lib.acl import ACLType
+from airone.lib.acl import ACLReader, ACLType
 from airone.lib.es_inmemory import InMemoryElasticsearch
 from airone.lib.log import Logger
 from airone.lib.types import AttrType, BaseIntEnum, coerce_number
@@ -1406,6 +1406,26 @@ def make_search_results(
             continue
         ordered_hits.append((entry, hit["_source"]))
 
+    # Referral links remain visible regardless of access to the linked item's details.
+    # Resolve active links and current names in one database query.
+    active_referrals: dict[int, AdvancedSearchResultRecordIdNamePair] = {}
+    reader = ACLReader(user) if user is not None and hint_referral is not None else None
+    if reader is not None:
+        referral_ids = {
+            referral["id"]
+            for _, entry_info in ordered_hits
+            for referral in entry_info.get("referrals", [])
+        }
+        referral_entries = Entry.objects.filter(
+            id__in=referral_ids, is_active=True, schema__is_active=True
+        ).select_related("schema")
+        for referral in referral_entries:
+            active_referrals[referral.id] = {
+                "id": referral.id,
+                "name": referral.name,
+                "schema": {"id": referral.schema.id, "name": referral.schema.name},
+            }
+
     for entry, entry_info in ordered_hits:
         record = AdvancedSearchResultRecord(
             entity={"id": entry.schema.id, "name": entry.schema.name},
@@ -1415,9 +1435,18 @@ def make_search_results(
         )
 
         if hint_referral is not None:
-            record.referrals = cast(
-                list[AdvancedSearchResultRecordIdNamePair], entry_info.get("referrals", [])
-            )
+            if user is None:
+                record.referrals = cast(
+                    list[AdvancedSearchResultRecordIdNamePair], entry_info.get("referrals", [])
+                )
+            else:
+                record.referrals = []
+                if reader is not None and reader.has_permission(entry, ACLType.Readable):
+                    record.referrals = [
+                        active_referrals[referral["id"]]
+                        for referral in entry_info.get("referrals", [])
+                        if referral["id"] in active_referrals
+                    ]
 
         # Check for has permission to Entry. But it will be omitted when user is None.
         if (
