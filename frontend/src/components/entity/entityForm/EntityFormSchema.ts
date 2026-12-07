@@ -37,7 +37,7 @@ export const schema = z.object({
   deleteChainExcludeEntities: z
     .array(z.object({ id: z.number(), name: z.string() }))
     .default([]),
-  // Model rules applied when the model is created (not editable on update)
+  // Model rules applied to the model; saving adds their attributes
   rules: z.array(z.object({ id: z.number(), name: z.string() })).optional(),
   isolationRules: z
     .array(

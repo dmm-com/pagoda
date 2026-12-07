@@ -13,6 +13,7 @@ import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import { editEntityPath, newEntityPath } from "../routes/Routes";
+import { AttributeTypes } from "../services/Constants";
 
 import { EntityEditPage } from "./EntityEditPage";
 
@@ -121,6 +122,90 @@ describe("EditEntityPage", () => {
     });
 
     expect(result).toMatchSnapshot();
+  });
+
+  test("shows applied rules, locks their attributes, and releases them when removed", async () => {
+    let submitted: unknown;
+    server.use(
+      http.get("http://localhost/entity/api/v2/1/", () =>
+        HttpResponse.json({
+          ...entity,
+          rules: [{ id: 3, name: "RuleX" }],
+          attrs: [
+            {
+              id: 9,
+              name: "title",
+              type: AttributeTypes.string.type,
+              index: 0,
+              is_mandatory: false,
+              is_delete_in_chain: false,
+              is_summarized: false,
+              is_writable: true,
+              referral: [],
+              note: "",
+              default_value: null,
+              name_order: 0,
+              name_prefix: "",
+              name_postfix: "",
+              display_attr: "",
+              is_active: true,
+            },
+          ],
+        }),
+      ),
+      http.get("http://localhost/entity/api/v2/rules/", () =>
+        HttpResponse.json({
+          count: 1,
+          results: [
+            {
+              id: 3,
+              name: "RuleX",
+              note: "",
+              is_active: true,
+              attributes: [
+                {
+                  id: 30,
+                  name: "title",
+                  type: AttributeTypes.string.type,
+                  referral: [],
+                  default_value: null,
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+      http.put("http://localhost/entity/api/v2/1/", async ({ request }) => {
+        submitted = await request.json();
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: editEntityPath(":entityId"), element: <EntityEditPage /> },
+        { path: "/ui/entities/1/entries", element: <div>Items</div> },
+      ],
+      { initialEntries: [editEntityPath(1)] },
+    );
+    render(<RouterProvider router={router} />, {
+      wrapper: TestWrapperWithoutRoutes,
+    });
+
+    // The applied rule is shown and its attribute is locked
+    expect(await screen.findByText("RuleX")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("title")).toBeDisabled();
+
+    // Removing the rule releases the attribute and makes the form dirty
+    fireEvent.click(screen.getByTestId("CancelIcon"));
+    await waitFor(() =>
+      expect(screen.getByDisplayValue("title")).not.toBeDisabled(),
+    );
+    const save = screen.getByRole("button", { name: "保存" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    expect(await screen.findByText("Items")).toBeInTheDocument();
+    expect(submitted).toMatchObject({ rules: [] });
   });
 
   test.each([

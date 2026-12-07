@@ -385,6 +385,7 @@ class AironeApiClient {
     isolationRules: Array<IsolationParentCreateUpdate> = [],
     deleteChainExcludeEntities: Array<number> = [],
     bulkOperationsReadonly?: boolean,
+    rules?: Array<number>,
   ): Promise<void> {
     await this.entity.entityApiV2Update(
       {
@@ -400,6 +401,8 @@ class AironeApiClient {
           isolationRules: isolationRules,
           deleteChainExcludeEntities: deleteChainExcludeEntities,
           bulkOperationsReadonly: bulkOperationsReadonly,
+          // The server replaces the applied rules, so send the full list when given
+          rules: rules,
         },
       },
       {
