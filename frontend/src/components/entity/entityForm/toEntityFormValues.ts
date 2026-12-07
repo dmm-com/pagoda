@@ -12,6 +12,7 @@ export const toEntityFormValues = (entity: EntityDetail): Schema => ({
   itemNamePattern: entity.itemNamePattern ?? "",
   itemNameType: entity.itemNameType ?? "US",
   isToplevel: entity.isToplevel,
+  bulkOperationsReadonly: entity.bulkOperationsReadonly ?? false,
   isolationRules: entity.isolationRules.map((rule) => ({
     ...rule,
     conditions: rule.conditions.map((c) => ({

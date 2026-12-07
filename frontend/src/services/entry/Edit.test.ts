@@ -35,6 +35,7 @@ test("formalizeEntryInfo should return expect value", () => {
     note: "hoge",
     status: 0,
     isToplevel: true,
+    bulkOperationsReadonly: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [
@@ -284,6 +285,7 @@ test("formalizeEntryInfo should use defaultValue when creating new entry", () =>
     note: "hoge",
     status: 0,
     isToplevel: true,
+    bulkOperationsReadonly: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [
@@ -423,6 +425,7 @@ test("formalizeEntryInfo should not prefill defaultValue when editing an existin
     note: "hoge",
     status: 0,
     isToplevel: true,
+    bulkOperationsReadonly: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [
@@ -764,6 +767,7 @@ test("formalizeEntryInfo should use defaultValue when creating new entry", () =>
     note: "hoge",
     status: 0,
     isToplevel: true,
+    bulkOperationsReadonly: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [
@@ -1041,6 +1045,7 @@ test("formalizeEntryInfo should use defaultValue when creating new entry", () =>
     note: "hoge",
     status: 0,
     isToplevel: true,
+    bulkOperationsReadonly: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [

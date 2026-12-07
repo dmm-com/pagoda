@@ -2,6 +2,7 @@ import {
   Autocomplete,
   Box,
   Checkbox,
+  FormControlLabel,
   MenuItem,
   Select,
   Table,
@@ -29,12 +30,14 @@ interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Array<{ id: number; name: string }>;
+  showBulkOperationsSetting?: boolean;
 }
 
 export const BasicFields: FC<Props> = ({
   control,
   referralEntities,
   setValue,
+  showBulkOperationsSetting,
 }) => {
   const { t } = useTranslation();
   const currItemNameType = useWatch({ control, name: "itemNameType" });
@@ -205,6 +208,31 @@ export const BasicFields: FC<Props> = ({
               />
             </TableCell>
           </StyledTableRow>
+          {showBulkOperationsSetting && (
+            <StyledTableRow>
+              <TableCell>{t("entity.form.bulkOperationsLabel")}</TableCell>
+              <TableCell>
+                <Controller
+                  name="bulkOperationsReadonly"
+                  control={control}
+                  defaultValue={false}
+                  render={({ field }) => (
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={field.value ?? false}
+                          onChange={(event) =>
+                            field.onChange(event.target.checked)
+                          }
+                        />
+                      }
+                      label={t("entity.form.bulkOperationsReadonly")}
+                    />
+                  )}
+                />
+              </TableCell>
+            </StyledTableRow>
+          )}
           <StyledTableRow>
             <TableCell>{t("entity.form.deleteChainExcludeLabel")}</TableCell>
             <TableCell>

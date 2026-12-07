@@ -109,10 +109,12 @@ interface Props {
   defaultAttrsFilter?: AttrsFilter;
   defaultSort?: AdvancedSearchSort;
   entityIds: number[];
+  bulkEditableModelIds?: number[];
   searchAllEntities: boolean;
   joinAttrs: AdvancedSearchJoinAttrInfo[];
   handleChangeAllBulkOperationEntryIds: (checked: boolean) => void;
   isReadonly?: boolean;
+  canSelectVisibleEntries?: boolean;
   isNarrowDown?: boolean;
   omitHeadline?: boolean;
   entityAttrs: EntityAttrIDandName[];
@@ -142,10 +144,12 @@ export const SearchResultsTableHead: FC<Props> = ({
   defaultAttrsFilter = {},
   defaultSort,
   entityIds,
+  bulkEditableModelIds = entityIds,
   searchAllEntities,
   joinAttrs,
   handleChangeAllBulkOperationEntryIds,
   isReadonly = false,
+  canSelectVisibleEntries = true,
   isNarrowDown = true,
   omitHeadline = false,
   entityAttrs = [],
@@ -355,6 +359,8 @@ export const SearchResultsTableHead: FC<Props> = ({
         {!isReadonly && (
           <TableCell sx={{ witdh: "80px" }}>
             <StyledIconButton
+              aria-label={t("advancedSearch.page.selectAll")}
+              disabled={!canSelectVisibleEntries}
               onClick={() => {
                 handleChangeAllBulkOperationEntryIds(!allVisibleSelected);
               }}
@@ -575,7 +581,11 @@ export const SearchResultsTableHead: FC<Props> = ({
                         )}
                         attrType={attrTypes[attrName]}
                         setOpenEditModal={setOpenEditModal}
-                        isDisabledEditModal={searchAllEntities}
+                        isDisabledEditModal={
+                          searchAllEntities ||
+                          (entityIds.length > 0 &&
+                            bulkEditableModelIds.length === 0)
+                        }
                         entityAttrs={entityAttrs}
                         setEditTargetAttrID={setEditTargetAttrID}
                         setEditTargetAttrname={setEditTargetAttrname}
@@ -642,7 +652,7 @@ export const SearchResultsTableHead: FC<Props> = ({
         modelIds={
           selectedEntries.length > 0
             ? [...new Set(selectedEntries.map((entry) => entry.modelId))]
-            : entityIds
+            : bulkEditableModelIds
         }
         attrsFilter={defaultAttrsFilter}
         joinAttrs={joinAttrs}

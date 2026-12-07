@@ -21,6 +21,7 @@ describe("Conditions", () => {
     id: 1,
     name: "entity1",
     isToplevel: false,
+    bulkOperationsReadonly: false,
     permission: ACLType.Full,
     attrs: [
       EntryAttributeTypeTypeEnum.STRING,

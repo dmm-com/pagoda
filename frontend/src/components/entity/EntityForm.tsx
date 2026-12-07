@@ -27,12 +27,14 @@ interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Entity[];
+  showBulkOperationsSetting?: boolean;
 }
 
 export const EntityForm: FC<Props> = ({
   control,
   setValue,
   referralEntities,
+  showBulkOperationsSetting,
 }) => {
   const serverContext = ServerContext.getInstance();
 
@@ -41,6 +43,7 @@ export const EntityForm: FC<Props> = ({
       <BasicFields
         control={control}
         setValue={setValue}
+        showBulkOperationsSetting={showBulkOperationsSetting}
         referralEntities={referralEntities ?? []}
       />
 

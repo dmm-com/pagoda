@@ -300,6 +300,7 @@ class Entity(ACLBase):
     ITEM_NAME_SELECTABLE_TYPES = [AttrType.STRING, AttrType.OBJECT, AttrType.NUMBER, AttrType.DATE]
 
     note = models.CharField(max_length=200, blank=True)
+    bulk_operations_readonly = models.BooleanField(default=False)
 
     # This indicates informatoin where to send request for notification
     webhooks = models.ManyToManyField(Webhook, default=[], related_name="registered_entity")
@@ -338,6 +339,10 @@ class Entity(ACLBase):
         if max_entities and Entity.objects.count() >= max_entities:
             raise RuntimeError("The number of entities is over the limit")
         return super().save(*args, **kwargs)
+
+    @classmethod
+    def bulk_readonly_models(cls) -> models.QuerySet["Entity"]:
+        return cls.objects.filter(is_active=True, bulk_operations_readonly=True)
 
     def is_available(self, name: str, exclude_item_ids: list[int] | None = None) -> bool:
         from entry.models import AliasEntry, Entry
