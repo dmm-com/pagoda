@@ -113,7 +113,8 @@ export const EntryEditPage: FC<Props> = ({
     // that StrictMode running this effect twice gives the same result.
     if (getValues("schema") == null) {
       if (willCreate) {
-        entryInfo.name = useUUID ? crypto.randomUUID() : "";
+        entryInfo.name =
+          useUUID || entity.itemNameType !== "US" ? crypto.randomUUID() : "";
       }
       reset(entryInfo);
       return;
@@ -205,12 +206,6 @@ export const EntryEditPage: FC<Props> = ({
     throw Error("both entity and entry are invalid");
   }
 
-  // set Name automatically when itemNameType is not "US" when creating new Item
-  const skipItemName = entity?.itemNameType !== "US";
-  if (skipItemName && willCreate) {
-    setValue("name", crypto.randomUUID());
-  }
-
   return (
     <Box>
       {entry ? (
@@ -259,7 +254,7 @@ export const EntryEditPage: FC<Props> = ({
           }}
           control={control}
           setValue={setValue}
-          skipItemName={skipItemName}
+          skipItemName={entity.itemNameType !== "US"}
         />
       )}
     </Box>
