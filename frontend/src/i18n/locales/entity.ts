@@ -89,6 +89,9 @@ export const entityMessages = defineMessages({
     "entity.form.aclMenuTitle": "ACL設定",
     "entity.form.aclMenuSubtitle": "属性の権限を設定",
     "entity.form.mandatoryMenuTitle": "必須設定",
+    "entity.form.modelRules": "適用するモデルルール(複数可)",
+    "entity.form.modelRulesHint":
+      "選択したルールの属性は、モデル作成時に自動で追加されます",
     "entity.form.mandatoryMenuSubtitle": "属性値の設定を必須化",
     "entity.form.deleteInChainMenuTitle": "関連削除",
     "entity.form.deleteInChainMenuSubtitle": "参照アイテムの削除に連動",
@@ -277,6 +280,9 @@ export const entityMessages = defineMessages({
     "entity.form.aclMenuTitle": "ACL settings",
     "entity.form.aclMenuSubtitle": "Set permissions for the attribute",
     "entity.form.mandatoryMenuTitle": "Required",
+    "entity.form.modelRules": "Model rules to apply (multiple allowed)",
+    "entity.form.modelRulesHint":
+      "Attributes from the selected rules are added when the model is created",
     "entity.form.mandatoryMenuSubtitle": "Require a value for this attribute",
     "entity.form.deleteInChainMenuTitle": "Cascade delete",
     "entity.form.deleteInChainMenuSubtitle":

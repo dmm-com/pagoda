@@ -43,6 +43,8 @@ import {
   IsolationParentCreateUpdate,
   JobApi,
   JobSerializers,
+  ModelRule,
+  ModelRuleAttribute,
   PaginatedCategoryListList,
   PaginatedEntityHistoryList,
   PaginatedEntityListList,
@@ -51,6 +53,7 @@ import {
   PaginatedGroupList,
   PaginatedJobSerializersList,
   PaginatedJobSerializersListFromJSON,
+  PaginatedModelRuleList,
   PaginatedTriggerParentList,
   PaginatedUserListList,
   Role,
@@ -145,6 +148,15 @@ export function getCsrfToken(): string {
   const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/);
   return match?.[1] ? decodeURIComponent(match[1]) : "";
 }
+
+// Payload of a model rule. The attribute "id" is read-only on the server, so
+// it is not part of the payload even though the generated type requires it.
+export type ModelRuleInput = Omit<
+  ModelRule,
+  "id" | "isActive" | "attributes"
+> & {
+  attributes?: Array<Omit<ModelRuleAttribute, "id">>;
+};
 
 /**
  * A rich API client with using auto-generated client with openapi-generator.
@@ -335,6 +347,7 @@ class AironeApiClient {
     webhooks: Array<WebhookCreateUpdate>,
     isolationRules: Array<IsolationParentCreateUpdate>,
     deleteChainExcludeEntities: Array<number> = [],
+    rules: Array<number> = [],
   ): Promise<void> {
     await this.entity.entityApiV2Create(
       {
@@ -348,6 +361,7 @@ class AironeApiClient {
           webhooks: webhooks,
           isolationRules: isolationRules,
           deleteChainExcludeEntities: deleteChainExcludeEntities,
+          rules: rules,
         },
       },
       {
@@ -399,6 +413,56 @@ class AironeApiClient {
 
   async deleteEntity(id: number): Promise<void> {
     return await this.entity.entityApiV2Destroy(
+      { id },
+      {
+        headers: {
+          "Content-Type": "application/json;charset=utf-8",
+          "X-CSRFToken": getCsrfToken(),
+        },
+      },
+    );
+  }
+
+  async getModelRules(
+    page = 1,
+    limit = EntityListParam.MAX_ROW_COUNT,
+  ): Promise<PaginatedModelRuleList> {
+    return await this.entity.entityApiV2RulesList({
+      offset: (page - 1) * limit,
+      limit: limit,
+    });
+  }
+
+  async getModelRule(id: number): Promise<ModelRule> {
+    return await this.entity.entityApiV2RulesRetrieve({ id });
+  }
+
+  async createModelRule(rule: ModelRuleInput): Promise<ModelRule> {
+    return await this.entity.entityApiV2RulesCreate(
+      { modelRule: rule as Omit<ModelRule, "id" | "isActive"> },
+      {
+        headers: {
+          "Content-Type": "application/json;charset=utf-8",
+          "X-CSRFToken": getCsrfToken(),
+        },
+      },
+    );
+  }
+
+  async updateModelRule(id: number, rule: ModelRuleInput): Promise<ModelRule> {
+    return await this.entity.entityApiV2RulesUpdate(
+      { id, modelRule: rule as Omit<ModelRule, "id" | "isActive"> },
+      {
+        headers: {
+          "Content-Type": "application/json;charset=utf-8",
+          "X-CSRFToken": getCsrfToken(),
+        },
+      },
+    );
+  }
+
+  async deleteModelRule(id: number): Promise<void> {
+    return await this.entity.entityApiV2RulesDestroy(
       { id },
       {
         headers: {

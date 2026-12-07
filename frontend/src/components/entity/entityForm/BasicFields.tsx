@@ -31,6 +31,9 @@ interface Props {
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Array<{ id: number; name: string }>;
   showBulkOperationsSetting?: boolean;
+  // Model rules to choose from. The rule row is shown only when showModelRules is set.
+  modelRuleOptions?: Array<{ id: number; name: string }>;
+  showModelRules?: boolean;
 }
 
 export const BasicFields: FC<Props> = ({
@@ -38,6 +41,8 @@ export const BasicFields: FC<Props> = ({
   referralEntities,
   setValue,
   showBulkOperationsSetting,
+  modelRuleOptions,
+  showModelRules,
 }) => {
   const { t } = useTranslation();
   const currItemNameType = useWatch({ control, name: "itemNameType" });
@@ -279,6 +284,57 @@ export const BasicFields: FC<Props> = ({
               />
             </TableCell>
           </StyledTableRow>
+          {showModelRules && (
+            <StyledTableRow>
+              <TableCell>{t("entity.form.modelRules")}</TableCell>
+              <TableCell>
+                <Controller
+                  name="rules"
+                  control={control}
+                  defaultValue={[]}
+                  render={({ field }) => (
+                    <Autocomplete
+                      {...field}
+                      multiple
+                      options={modelRuleOptions ?? []}
+                      getOptionLabel={(option: { id: number; name: string }) =>
+                        option.name
+                      }
+                      filterOptions={(options, state) =>
+                        options.filter((option) =>
+                          fuzzyMatch(option.name, state.inputValue),
+                        )
+                      }
+                      isOptionEqualToValue={(
+                        option: { id: number; name: string },
+                        value: { id: number; name: string },
+                      ) => option.id === value.id}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          variant="outlined"
+                          placeholder={t("modelRule.form.selectPlaceholder")}
+                        />
+                      )}
+                      onChange={(
+                        _e,
+                        value: Array<{ id: number; name: string }>,
+                      ) =>
+                        setValue("rules", value, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      size="small"
+                    />
+                  )}
+                />
+                <Typography variant="caption" color="textSecondary">
+                  {t("entity.form.modelRulesHint")}
+                </Typography>
+              </TableCell>
+            </StyledTableRow>
+          )}
         </TableBody>
       </Table>
     </Box>

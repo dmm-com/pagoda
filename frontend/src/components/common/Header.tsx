@@ -42,6 +42,7 @@ import {
   groupsPath,
   jobsPath,
   listCategoryPath,
+  listModelRulePath,
   loginPath,
   rolesPath,
   topPath,
@@ -323,6 +324,9 @@ export const Header: FC = () => {
                   <ListItemButton component={Link} to={triggersPath()}>
                     <ListItemText primary={t("manageTriggers")} />
                   </ListItemButton>
+                  <ListItemButton component={Link} to={listModelRulePath()}>
+                    <ListItemText primary={t("manageModelRules")} />
+                  </ListItemButton>
                   <ListItemButton
                     onClick={() => {
                       setNavOpen(false);
@@ -390,6 +394,9 @@ export const Header: FC = () => {
                   </MenuItem>
                   <MenuItem component={Link} to={triggersPath()}>
                     {t("manageTriggers")}
+                  </MenuItem>
+                  <MenuItem component={Link} to={listModelRulePath()}>
+                    {t("manageModelRules")}
                   </MenuItem>
                   <MenuItem onClick={() => setOpenImportModal(true)}>
                     {t("importData")}

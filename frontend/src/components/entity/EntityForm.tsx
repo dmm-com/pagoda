@@ -28,6 +28,8 @@ interface Props {
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Entity[];
   showBulkOperationsSetting?: boolean;
+  modelRuleOptions?: Array<{ id: number; name: string }>;
+  showModelRules?: boolean;
 }
 
 export const EntityForm: FC<Props> = ({
@@ -35,6 +37,8 @@ export const EntityForm: FC<Props> = ({
   setValue,
   referralEntities,
   showBulkOperationsSetting,
+  modelRuleOptions,
+  showModelRules,
 }) => {
   const serverContext = ServerContext.getInstance();
 
@@ -45,6 +49,8 @@ export const EntityForm: FC<Props> = ({
         setValue={setValue}
         showBulkOperationsSetting={showBulkOperationsSetting}
         referralEntities={referralEntities ?? []}
+        modelRuleOptions={modelRuleOptions}
+        showModelRules={showModelRules}
       />
 
       <AttributesFields

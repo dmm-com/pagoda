@@ -72,6 +72,10 @@ const server = setupServer(
   http.get("http://localhost/entity/api/v2/1/", () => {
     return HttpResponse.json(entity);
   }),
+  // getModelRules (offered on the creation form)
+  http.get("http://localhost/entity/api/v2/rules/", () => {
+    return HttpResponse.json({ count: 0, results: [] });
+  }),
 );
 
 beforeAll(() => server.listen());

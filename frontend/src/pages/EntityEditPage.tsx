@@ -29,6 +29,9 @@ import { BaseAttributeTypes } from "services/Constants";
 import { ServerContext } from "services/ServerContext";
 import { processAttrDefaultValue } from "services/entity/Edit";
 
+// Upper bound of model rules offered in the creation form
+const MODEL_RULE_OPTION_LIMIT = 200;
+
 export const EntityEditPage: FC = () => {
   const { entityId } = useIdParams({ optional: ["entityId"] });
 
@@ -52,6 +55,18 @@ export const EntityEditPage: FC = () => {
       const entities = await aironeApiClient.getEntities();
       return entities.results;
     });
+
+  // Model rules can only be applied when a model is created
+  const { data: modelRuleOptions, isLoading: modelRulesLoading } = usePagodaSWR(
+    willCreate ? ["modelRules", "all"] : null,
+    async () => {
+      const rules = await aironeApiClient.getModelRules(
+        1,
+        MODEL_RULE_OPTION_LIMIT,
+      );
+      return rules.results;
+    },
+  );
 
   // Convert the fetched entity into the EntityFormSchema value shape.
   // Dirty fields are kept (via resetOptions below) while editing.
@@ -204,6 +219,7 @@ export const EntityEditPage: FC = () => {
           webhooks,
           isolationRules,
           deleteChainExcludeEntityIds,
+          (entityForm.rules ?? []).map((rule) => rule.id),
         );
       } else {
         const bulkOperationsReadonly =
@@ -271,7 +287,7 @@ export const EntityEditPage: FC = () => {
     }
   }, [isSubmitSuccessful, entityId, navigate]);
 
-  if (entityLoading || referralEntitiesLoading) {
+  if (entityLoading || referralEntitiesLoading || modelRulesLoading) {
     return <Loading />;
   }
 
@@ -301,6 +317,8 @@ export const EntityEditPage: FC = () => {
 
       <EntityForm
         showBulkOperationsSetting={entity !== undefined}
+        showModelRules={willCreate}
+        modelRuleOptions={modelRuleOptions ?? []}
         referralEntities={referralEntities}
         control={control}
         setValue={setValue}
