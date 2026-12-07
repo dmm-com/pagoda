@@ -34,9 +34,10 @@ from entity.api_v2.serializers import (
     EntityImportExportRootSerializer,
     EntityListSerializer,
     EntityUpdateSerializer,
+    ModelRuleSerializer,
 )
 from entity.import_service import start_entity_import_preview
-from entity.models import Entity, EntityAttr
+from entity.models import Entity, EntityAttr, ModelRule
 from entry.api_v2.serializers import EntryBaseSerializer, EntryCreateSerializer
 from entry.models import Attribute, AttributeValue, Entry
 from job.api_v2.serializers import ImportPreviewJobSerializer, JobSerializers
@@ -231,6 +232,8 @@ class EntityAPI(viewsets.ModelViewSet[Entity]):
         serializer = EntityCreateSerializer(data=request.data, context={"_user": user})
         serializer.is_valid(raise_exception=True)
         job_params = copy.deepcopy(serializer.validated_data)
+        # Applied rules are stored synchronously and their attributes are already in "attrs"
+        job_params.pop("rules", None)
         entity = serializer.create(serializer.validated_data)
 
         job = Job.new_create_entity_v2(user, entity, params=job_params)
@@ -248,6 +251,7 @@ class EntityAPI(viewsets.ModelViewSet[Entity]):
         )
         serializer.is_valid(raise_exception=True)
         job_params = copy.deepcopy(serializer.validated_data)
+        job_params.pop("rules", None)
         serializer.update(entity, serializer.validated_data)
 
         job = Job.new_edit_entity_v2(user, entity, params=job_params)
@@ -271,6 +275,37 @@ class EntityAPI(viewsets.ModelViewSet[Entity]):
         job.run()
 
         return Response(status=status.HTTP_202_ACCEPTED)
+
+
+class ModelRulePermission(BasePermission):
+    """Read-only users may list and retrieve rules, but not change them"""
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        action = getattr(view, "action", None)
+        if action in ("list", "retrieve"):
+            return True
+
+        user = cast(User, request.user)
+        return not user.is_readonly
+
+
+class ModelRuleAPI(viewsets.ModelViewSet[ModelRule]):
+    permission_classes = [IsAuthenticated & ModelRulePermission]
+    serializer_class = ModelRuleSerializer
+    pagination_class = LimitOffsetPagination
+
+    def get_queryset(self) -> QuerySet[ModelRule]:
+        return (
+            ModelRule.objects.filter(is_active=True)
+            .prefetch_related("attributes__referral")
+            .order_by("id")
+        )
+
+    def perform_destroy(self, instance: ModelRule) -> None:
+        # Soft delete: Entities that applied the rule keep the attributes already created
+        instance._history_user = cast(User, self.request.user)
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_time"])
 
 
 class AliasSearchFilter(filters.SearchFilter):

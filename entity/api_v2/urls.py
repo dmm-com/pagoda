@@ -38,6 +38,26 @@ urlpatterns = [
         views.EntityAttrNameAPI.as_view(),
     ),
     path(
+        "rules/",
+        views.ModelRuleAPI.as_view(
+            {
+                "get": "list",
+                "post": "create",
+            }
+        ),
+    ),
+    path(
+        "rules/<int:pk>/",
+        views.ModelRuleAPI.as_view(
+            {
+                "get": "retrieve",
+                "put": "update",
+                "patch": "partial_update",
+                "delete": "destroy",
+            }
+        ),
+    ),
+    path(
         "<int:pk>/",
         views.EntityAPI.as_view(
             {

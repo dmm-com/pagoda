@@ -35,7 +35,7 @@ from airone.lib.drf import (
 from airone.lib.log import Logger
 from airone.lib.types import AttrType, AttrTypeValue
 from entity.admin import EntityAttrResource, EntityResource
-from entity.models import Entity, EntityAttr, ItemNameType
+from entity.models import Entity, EntityAttr, ItemNameType, ModelRule, ModelRuleAttribute
 from entity.services import EntityImportPreviewService
 from isolation.models import IsolationAction as _IsolationAction
 from isolation.models import IsolationCondition as _IsolationCondition
@@ -780,6 +780,7 @@ class EntityCreateData(TypedDict, total=False):
     webhooks: list[dict[str, Any]]
     isolation_rules: list[dict[str, Any]]
     delete_chain_exclude_entities: list[int]
+    rules: list[int]
     created_user: User
 
 
@@ -796,6 +797,7 @@ class EntityUpdateData(TypedDict, total=False):
     webhooks: list[dict[str, Any]]
     isolation_rules: list[dict[str, Any]]
     delete_chain_exclude_entities: list[int]
+    rules: list[int]
 
 
 class EntitySerializer(serializers.ModelSerializer[Entity]):
@@ -1136,6 +1138,205 @@ class EntitySerializer(serializers.ModelSerializer[Entity]):
         return entity
 
 
+class ModelRuleAttributeSerializer(serializers.ModelSerializer[ModelRuleAttribute]):
+    referral = serializers.PrimaryKeyRelatedField(
+        queryset=Entity.objects.filter(is_active=True),
+        many=True,
+        required=False,
+        default=[],
+    )
+
+    class Meta:
+        model = ModelRuleAttribute
+        fields = ["id", "name", "type", "referral", "default_value"]
+
+    def validate_type(self, type: int) -> int:
+        if type not in AttrTypeValue.values():
+            raise ObjectNotExistsError("attrs type(%s) does not exist" % type)
+
+        return type
+
+    def validate(self, attr: dict[str, Any]) -> dict[str, Any]:
+        attr_type: int = attr["type"]
+        referral_ids = [ref.id for ref in attr.get("referral", [])]
+
+        if attr_type & AttrType.OBJECT and not referral_ids:
+            raise RequiredParameterError("When specified object type, referral field is required")
+
+        default_value = attr.get("default_value")
+        if default_value is not None:
+            if not EntityAttr(type=attr_type).validate_default_value(default_value):
+                raise ValidationError("default_value is invalid for the attribute type")
+            try:
+                EntityAttr.validate_default_object_referrals(attr_type, default_value, referral_ids)
+            except ValueError as exc:
+                raise ValidationError(str(exc)) from exc
+
+        return attr
+
+
+class ModelRuleSerializer(serializers.ModelSerializer[ModelRule]):
+    attributes = ModelRuleAttributeSerializer(many=True, required=False, default=[])
+
+    class Meta:
+        model = ModelRule
+        fields = ["id", "name", "note", "is_active", "attributes"]
+        extra_kwargs = {"is_active": {"read_only": True}}
+
+    def validate_name(self, name: str) -> str:
+        duplicated = ModelRule.objects.filter(name=name)
+        if self.instance is not None:
+            duplicated = duplicated.exclude(pk=self.instance.pk)
+        if duplicated.exists():
+            raise DuplicatedObjectExistsError("Duplication error. There is same named model rule")
+
+        return name
+
+    def validate_attributes(self, attributes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        counter = collections.Counter([attr["name"] for attr in attributes])
+        if len([v for v, count in counter.items() if count > 1]):
+            raise DuplicatedObjectExistsError("Duplicated attribute names are not allowed")
+
+        return attributes
+
+    def _current_user(self) -> User:
+        request = self.context.get("request")
+        if request is None:
+            raise RequiredParameterError("user is required")
+        return cast(User, request.user)
+
+    def _sync_attributes(
+        self, rule: ModelRule, attributes_data: list[dict[str, Any]], user: User
+    ) -> None:
+        existing = {attr.name: attr for attr in rule.attributes.all()}
+        incoming_names = {attr_data["name"] for attr_data in attributes_data}
+
+        for name, rule_attr in existing.items():
+            if name not in incoming_names:
+                rule_attr._history_user = user
+                rule_attr.delete()
+
+        for attr_data in attributes_data:
+            referral = attr_data.pop("referral", [])
+            found = existing.get(attr_data["name"])
+            rule_attr = found if found is not None else ModelRuleAttribute(rule=rule)
+            for key, value in attr_data.items():
+                setattr(rule_attr, key, value)
+            rule_attr._history_user = user
+            rule_attr.save()
+            rule_attr.referral.set(referral)
+
+    def create(self, validated_data: dict[str, Any]) -> ModelRule:
+        user = self._current_user()
+        attributes_data: list[dict[str, Any]] = validated_data.pop("attributes", [])
+
+        with transaction.atomic():
+            rule = ModelRule(created_user=user, **validated_data)
+            rule._history_user = user
+            rule.save()
+            self._sync_attributes(rule, attributes_data, user)
+
+        return rule
+
+    def update(self, instance: ModelRule, validated_data: dict[str, Any]) -> ModelRule:
+        user = self._current_user()
+        attributes_data: list[dict[str, Any]] | None = validated_data.pop("attributes", None)
+
+        with transaction.atomic():
+            for key, value in validated_data.items():
+                setattr(instance, key, value)
+            instance._history_user = user
+            instance.save()
+            if attributes_data is not None:
+                self._sync_attributes(instance, attributes_data, user)
+
+        return instance
+
+
+class ModelRuleAttributeTemplate(TypedDict):
+    """Attribute definition taken from a ModelRule, applied to an Entity"""
+
+    name: str
+    type: int
+    referral: list[int]
+    default_value: Any
+
+
+def resolve_model_rules(rule_ids: list[int]) -> list[ModelRule]:
+    """Fetches the active ModelRules; raises 400 when any of the IDs is unknown or inactive"""
+    unique_ids = sorted(set(rule_ids))
+    rules = list(
+        ModelRule.objects.filter(id__in=unique_ids, is_active=True).prefetch_related(
+            "attributes__referral"
+        )
+    )
+    found = {rule.id for rule in rules}
+    missing = [str(rule_id) for rule_id in unique_ids if rule_id not in found]
+    if missing:
+        raise ValidationError({"rules": ["Model rule(s) not found: " + ", ".join(missing)]})
+
+    return rules
+
+
+def build_rule_templates(rules: list[ModelRule]) -> dict[str, ModelRuleAttributeTemplate]:
+    """Merges the attribute definitions of the rules by name.
+
+    Only name, type and referral are compared across rules; default_value is not.
+    """
+    templates: dict[str, ModelRuleAttributeTemplate] = {}
+    for rule in rules:
+        for rule_attr in rule.attributes.all():
+            referral_ids = sorted(ref.id for ref in rule_attr.referral.all())
+            template = templates.get(rule_attr.name)
+            if template is None:
+                templates[rule_attr.name] = ModelRuleAttributeTemplate(
+                    name=rule_attr.name,
+                    type=rule_attr.type,
+                    referral=referral_ids,
+                    default_value=rule_attr.default_value,
+                )
+            elif template["type"] != rule_attr.type or template["referral"] != referral_ids:
+                raise ValidationError(
+                    "Model rules conflict on attribute '%s' (type or referral differs)"
+                    % rule_attr.name
+                )
+
+    return templates
+
+
+def check_attr_against_templates(
+    templates: dict[str, ModelRuleAttributeTemplate],
+    name: str,
+    attr_type: int | None,
+    referral_ids: list[int] | None,
+) -> None:
+    """Raises 400 when an attribute with a rule-defined name differs in type or referral.
+
+    A None value means the caller did not send that field, so it is not compared.
+    """
+    template = templates.get(name)
+    if template is None:
+        return
+
+    if attr_type is not None and attr_type != template["type"]:
+        raise ValidationError(
+            "Attribute '%s' is defined by a model rule with a different type" % name
+        )
+    if referral_ids is not None and sorted(referral_ids) != template["referral"]:
+        raise ValidationError(
+            "Attribute '%s' is defined by a model rule with a different referral" % name
+        )
+
+
+def template_to_attr_data(template: ModelRuleAttributeTemplate) -> dict[str, Any]:
+    return {
+        "name": template["name"],
+        "type": template["type"],
+        "referral": list(template["referral"]),
+        "default_value": template["default_value"],
+    }
+
+
 class EntityCreateSerializer(EntitySerializer):
     is_toplevel = serializers.BooleanField(write_only=True, required=False, default=False)
     attrs = serializers.ListField(
@@ -1148,6 +1349,9 @@ class EntityCreateSerializer(EntitySerializer):
     delete_chain_exclude_entities = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False, default=[]
     )
+    # No default: the key is absent from validated_data when not sent, so the payload
+    # seen by custom-view hooks stays unchanged for requests without rules
+    rules = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
 
     class Meta:
         model = Entity
@@ -1162,6 +1366,7 @@ class EntityCreateSerializer(EntitySerializer):
             "webhooks",
             "isolation_rules",
             "delete_chain_exclude_entities",
+            "rules",
         ]
         extra_kwargs = {"note": {"write_only": True}}
 
@@ -1185,6 +1390,28 @@ class EntityCreateSerializer(EntitySerializer):
             raise ValidationError("webhook is disabled")
 
         return webhooks
+
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
+        rule_ids: list[int] = data.get("rules", [])
+        if not rule_ids:
+            return data
+
+        # Attributes from the rules are merged into "attrs" here, so the asynchronous
+        # job (which receives these validated params) creates them as well.
+        # Merging is name-based, so re-validation by the job does not duplicate them.
+        templates = build_rule_templates(resolve_model_rules(rule_ids))
+        attrs: list[dict[str, Any]] = data.get("attrs", [])
+        for attr in attrs:
+            referral_ids = [getattr(ref, "pk", ref) for ref in attr.get("referral", [])]
+            check_attr_against_templates(templates, attr["name"], attr["type"], referral_ids)
+
+        given_names = {attr["name"] for attr in attrs}
+        data["attrs"] = attrs + [
+            template_to_attr_data(template)
+            for template in templates.values()
+            if template["name"] not in given_names
+        ]
+        return data
 
     def create(self, validated_data: EntityCreateData) -> Entity:
         user: User | None = None
@@ -1217,6 +1444,10 @@ class EntityCreateSerializer(EntitySerializer):
             entity.set_status(Entity.STATUS_TOP_LEVEL)
         entity.set_status(Entity.STATUS_CREATING)
 
+        rule_ids = validated_data.get("rules", [])
+        if rule_ids:
+            entity.rules.set(ModelRule.objects.filter(id__in=rule_ids, is_active=True))
+
         return entity
 
     def create_remaining(self, entity: Entity, validated_data: EntityCreateData) -> Entity:
@@ -1244,6 +1475,8 @@ class EntityUpdateSerializer(EntitySerializer):
     delete_chain_exclude_entities = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False, default=[]
     )
+    # No default: when omitted, the rules already applied to the Entity are kept
+    rules = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
 
     class Meta:
         model = Entity
@@ -1259,6 +1492,7 @@ class EntityUpdateSerializer(EntitySerializer):
             "webhooks",
             "isolation_rules",
             "delete_chain_exclude_entities",
+            "rules",
         ]
         extra_kwargs = {"name": {"required": False}, "note": {"write_only": True}}
 
@@ -1304,6 +1538,71 @@ class EntityUpdateSerializer(EntitySerializer):
                 raise ValidationError("webhook is disabled")
 
         return webhooks
+
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
+        entity = self.instance
+        assert isinstance(entity, Entity)
+
+        if "rules" in data:
+            rules = resolve_model_rules(data["rules"])
+        else:
+            rules = list(entity.get_active_rules().prefetch_related("attributes__referral"))
+
+        templates = build_rule_templates(rules)
+        if not templates:
+            return data
+
+        attrs: list[dict[str, Any]] = data.get("attrs", [])
+        payload_ids = {int(attr["id"]) for attr in attrs if "id" in attr}
+
+        for attr in attrs:
+            if attr.get("is_deleted"):
+                attr_name = (
+                    entity.attrs.filter(id=attr["id"]).values_list("name", flat=True).first()
+                )
+                if attr_name in templates:
+                    raise ValidationError(
+                        "Attribute '%s' is defined by a model rule and cannot be deleted"
+                        % attr_name
+                    )
+                continue
+
+            attr_name = attr.get("name")
+            if attr_name is None and "id" in attr:
+                attr_name = (
+                    entity.attrs.filter(id=attr["id"]).values_list("name", flat=True).first()
+                )
+            if attr_name is None:
+                continue
+            referral_ids = (
+                [getattr(ref, "pk", ref) for ref in attr["referral"]]
+                if "referral" in attr
+                else None
+            )
+            check_attr_against_templates(templates, attr_name, attr.get("type"), referral_ids)
+
+        # Attributes that are not part of this request are checked against the stored state
+        existing_names: set[str] = set()
+        unchanged_attrs = entity.attrs.filter(is_active=True).exclude(id__in=payload_ids)
+        for existing in unchanged_attrs.prefetch_related("referral"):
+            existing_names.add(existing.name)
+            check_attr_against_templates(
+                templates,
+                existing.name,
+                existing.type,
+                [ref.id for ref in existing.referral.all()],
+            )
+
+        given_names = {
+            attr["name"] for attr in attrs if "name" in attr and not attr.get("is_deleted")
+        }
+        names = existing_names | given_names
+        data["attrs"] = attrs + [
+            template_to_attr_data(template)
+            for template in templates.values()
+            if template["name"] not in names
+        ]
+        return data
 
     def update(self, entity: Entity, validated_data: EntityUpdateData) -> Entity:
         user: User | None = None
@@ -1361,6 +1660,11 @@ class EntityUpdateSerializer(EntitySerializer):
         else:
             entity.del_status(Entity.STATUS_TOP_LEVEL)
         entity.set_status(Entity.STATUS_EDITING)
+
+        if "rules" in validated_data:
+            entity.rules.set(
+                ModelRule.objects.filter(id__in=validated_data["rules"], is_active=True)
+            )
 
         return entity
 
@@ -1428,6 +1732,7 @@ class EntityDetailSerializer(EntityListSerializer):
     isolation_rules = IsolationParentSerializer(many=True, read_only=True)
     has_ongoing_changes = serializers.SerializerMethodField()
     delete_chain_exclude_entities = serializers.SerializerMethodField()
+    rules = serializers.SerializerMethodField()
 
     class Meta:
         model = Entity
@@ -1447,6 +1752,7 @@ class EntityDetailSerializer(EntityListSerializer):
             "has_ongoing_changes",
             "permission",
             "delete_chain_exclude_entities",
+            "rules",
         ]
 
     @extend_schema_field(serializers.ListField(child=EntityDetailAttributeSerializer()))
@@ -1497,6 +1803,9 @@ class EntityDetailSerializer(EntityListSerializer):
 
     def get_delete_chain_exclude_entities(self, obj: Entity) -> list[EntityData]:
         return [{"id": e.id, "name": e.name} for e in obj.delete_chain_exclude_entities.all()]
+
+    def get_rules(self, obj: Entity) -> list[dict[str, Any]]:
+        return [{"id": rule.id, "name": rule.name} for rule in obj.get_active_rules()]
 
 
 class EntityHistoryChangeSerializer(serializers.Serializer[dict[str, Any]]):
