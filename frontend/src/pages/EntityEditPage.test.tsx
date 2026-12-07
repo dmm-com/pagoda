@@ -60,7 +60,6 @@ const entity = {
   isolation_rules: [],
   delete_chain_exclude_entities: [],
   bulk_operations_readonly: false,
-  bulk_operations_readonly_required: false,
   permission: ACLType.Full,
 };
 
@@ -158,30 +157,6 @@ describe("EditEntityPage", () => {
     expect(ServerContext.getInstance()?.bulkReadonlyEntityIds.has(1)).toBe(
       readonly,
     );
-  });
-
-  test("shows required bulk operations restrictions as read-only", async () => {
-    server.use(
-      http.get("http://localhost/entity/api/v2/1/", () =>
-        HttpResponse.json({
-          ...entity,
-          bulk_operations_readonly: true,
-          bulk_operations_readonly_required: true,
-        }),
-      ),
-    );
-    const router = createMemoryRouter(
-      [{ path: editEntityPath(":entityId"), element: <EntityEditPage /> }],
-      { initialEntries: [editEntityPath(1)] },
-    );
-    render(<RouterProvider router={router} />, {
-      wrapper: TestWrapperWithoutRoutes,
-    });
-    const checkbox = await screen.findByRole("checkbox", {
-      name: "一括更新・一括削除を禁止する",
-    });
-    expect(checkbox).toBeChecked();
-    expect(checkbox).toBeDisabled();
   });
 
   test("should render the new entity title in English", async () => {

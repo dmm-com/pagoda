@@ -1288,7 +1288,7 @@ def delete_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus | tuple[JobStat
     if not entry:
         return JobStatus.ERROR
 
-    if params.is_bulk and entry.schema.bulk_operations_blocked:
+    if params.is_bulk and entry.schema.bulk_operations_readonly:
         return JobStatus.ERROR, "Bulk deletion is disabled for this model.", None
 
     # register operation History for deleting entry
@@ -1325,7 +1325,7 @@ def bulk_update_entries(
     )
     if target_attr is None:
         return JobStatus.ERROR, "The attribute does not belong to the specified model.", None
-    if target_attr.parent_entity.bulk_operations_blocked:
+    if target_attr.parent_entity.bulk_operations_readonly:
         return JobStatus.ERROR, "Bulk updates are disabled for this model.", None
 
     # Selected items are constrained to the user's searchable items in this model.

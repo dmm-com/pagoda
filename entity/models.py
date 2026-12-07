@@ -7,7 +7,6 @@ from django.db import models
 from simple_history.models import HistoricalRecords
 
 from acl.models import ACLBase
-from airone.lib import custom_view
 from airone.lib.acl import ACLObjType
 from airone.lib.types import AttrDefaultValue, AttrType
 from category.models import Category
@@ -341,20 +340,9 @@ class Entity(ACLBase):
             raise RuntimeError("The number of entities is over the limit")
         return super().save(*args, **kwargs)
 
-    @property
-    def bulk_operations_readonly_required(self) -> bool:
-        return self.name in custom_view.bulk_readonly_entity_names()
-
-    @property
-    def bulk_operations_blocked(self) -> bool:
-        return self.bulk_operations_readonly or self.bulk_operations_readonly_required
-
     @classmethod
     def bulk_readonly_models(cls) -> models.QuerySet["Entity"]:
-        return cls.objects.filter(is_active=True).filter(
-            models.Q(bulk_operations_readonly=True)
-            | models.Q(name__in=custom_view.bulk_readonly_entity_names())
-        )
+        return cls.objects.filter(is_active=True, bulk_operations_readonly=True)
 
     def is_available(self, name: str, exclude_item_ids: list[int] | None = None) -> bool:
         from entry.models import AliasEntry, Entry

@@ -30,14 +30,14 @@ interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
   referralEntities?: Array<{ id: number; name: string }>;
-  bulkOperationsPolicy?: "editable" | "required";
+  showBulkOperationsSetting?: boolean;
 }
 
 export const BasicFields: FC<Props> = ({
   control,
   referralEntities,
   setValue,
-  bulkOperationsPolicy,
+  showBulkOperationsSetting,
 }) => {
   const { t } = useTranslation();
   const currItemNameType = useWatch({ control, name: "itemNameType" });
@@ -208,7 +208,7 @@ export const BasicFields: FC<Props> = ({
               />
             </TableCell>
           </StyledTableRow>
-          {bulkOperationsPolicy && (
+          {showBulkOperationsSetting && (
             <StyledTableRow>
               <TableCell>{t("entity.form.bulkOperationsLabel")}</TableCell>
               <TableCell>
@@ -221,7 +221,6 @@ export const BasicFields: FC<Props> = ({
                       control={
                         <Checkbox
                           checked={field.value ?? false}
-                          disabled={bulkOperationsPolicy === "required"}
                           onChange={(event) =>
                             field.onChange(event.target.checked)
                           }
@@ -231,11 +230,6 @@ export const BasicFields: FC<Props> = ({
                     />
                   )}
                 />
-                {bulkOperationsPolicy === "required" && (
-                  <Typography variant="body2" color="text.secondary">
-                    {t("entity.form.bulkOperationsRequired")}
-                  </Typography>
-                )}
               </TableCell>
             </StyledTableRow>
           )}

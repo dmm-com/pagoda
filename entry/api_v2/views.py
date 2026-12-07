@@ -1225,7 +1225,7 @@ class EntryBulkUpdateAPI(generics.UpdateAPIView[Any]):
         )
         if not model:
             return Response("There is no model that is specified by modelid.", status=400)
-        if model.bulk_operations_blocked:
+        if model.bulk_operations_readonly:
             raise PermissionDenied("Bulk updates are disabled for this model.")
 
         target_attr = model.attrs.filter(id=serializer.validated_data["value"]["id"]).first()

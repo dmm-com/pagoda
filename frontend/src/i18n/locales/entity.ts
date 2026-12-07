@@ -56,8 +56,6 @@ export const entityMessages = defineMessages({
     "entity.form.itemNamePatternLabel": "アイテム名の許可パターン",
     "entity.form.bulkOperationsLabel": "高度な検索での一括操作",
     "entity.form.bulkOperationsReadonly": "一括更新・一括削除を禁止する",
-    "entity.form.bulkOperationsRequired":
-      "このモデルでは一括操作の制限が必須です。",
     "entity.form.showOnTopPage": "トップページに表示",
     "entity.form.deleteChainExcludeLabel": "関連削除の判定から除外するモデル",
     "entity.form.selectEntityPlaceholder": "モデルを選択",
@@ -243,8 +241,6 @@ export const entityMessages = defineMessages({
     "entity.form.itemNamePatternLabel": "Allowed item name pattern",
     "entity.form.bulkOperationsLabel": "Bulk operations",
     "entity.form.bulkOperationsReadonly": "Disable bulk updates and deletions",
-    "entity.form.bulkOperationsRequired":
-      "Bulk operations are restricted by policy for this model.",
     "entity.form.showOnTopPage": "Show on top page",
     "entity.form.deleteChainExcludeLabel":
       "Entities excluded from cascade delete",

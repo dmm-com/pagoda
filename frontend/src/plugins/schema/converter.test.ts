@@ -14,7 +14,6 @@ function createEntityDetail(
     note: "",
     isToplevel: false,
     bulkOperationsReadonly: false,
-    bulkOperationsReadonlyRequired: false,
     webhooks: [],
     isolationRules: [],
     deleteChainExcludeEntities: [],

@@ -100,12 +100,6 @@ export interface EntityDetail {
   readonly bulkOperationsReadonly: boolean;
   /**
    *
-   * @type {boolean}
-   * @memberof EntityDetail
-   */
-  readonly bulkOperationsReadonlyRequired: boolean;
-  /**
-   *
    * @type {Array<EntityDetailAttribute>}
    * @memberof EntityDetail
    */
@@ -179,17 +173,6 @@ export function instanceOfEntityDetail(value: object): value is EntityDetail {
       (value as Record<string, any>)["bulk_operations_readonly"] === undefined)
   )
     return false;
-  if (
-    (!("bulkOperationsReadonlyRequired" in (value as Record<string, any>)) &&
-      !(
-        "bulk_operations_readonly_required" in (value as Record<string, any>)
-      )) ||
-    ((value as Record<string, any>)["bulkOperationsReadonlyRequired"] ===
-      undefined &&
-      (value as Record<string, any>)["bulk_operations_readonly_required"] ===
-        undefined)
-  )
-    return false;
   if (!("attrs" in value) || value["attrs"] === undefined) return false;
   if (!("webhooks" in value) || value["webhooks"] === undefined) return false;
   if (
@@ -242,7 +225,6 @@ export function EntityDetailFromJSONTyped(
     status: json["status"] == null ? undefined : json["status"],
     isToplevel: json["is_toplevel"],
     bulkOperationsReadonly: json["bulk_operations_readonly"],
-    bulkOperationsReadonlyRequired: json["bulk_operations_readonly_required"],
     attrs: (json["attrs"] as Array<any>).map(EntityDetailAttributeFromJSON),
     webhooks: (json["webhooks"] as Array<any>).map(WebhookFromJSON),
     isolationRules: (json["isolation_rules"] as Array<any>).map(
@@ -267,7 +249,6 @@ export function EntityDetailToJSONTyped(
     | "id"
     | "isToplevel"
     | "bulkOperationsReadonly"
-    | "bulkOperationsReadonlyRequired"
     | "attrs"
     | "isolationRules"
     | "hasOngoingChanges"

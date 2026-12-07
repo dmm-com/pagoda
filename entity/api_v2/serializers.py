@@ -1422,10 +1422,7 @@ class EntityDetailAttributeSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class EntityDetailSerializer(EntityListSerializer):
-    bulk_operations_readonly = serializers.BooleanField(
-        source="bulk_operations_blocked", read_only=True
-    )
-    bulk_operations_readonly_required = serializers.BooleanField(read_only=True)
+    bulk_operations_readonly = serializers.BooleanField(read_only=True)
     attrs = serializers.SerializerMethodField(method_name="get_attrs")
     webhooks = WebhookSerializer(many=True)
     isolation_rules = IsolationParentSerializer(many=True, read_only=True)
@@ -1443,7 +1440,6 @@ class EntityDetailSerializer(EntityListSerializer):
             "status",
             "is_toplevel",
             "bulk_operations_readonly",
-            "bulk_operations_readonly_required",
             "attrs",
             "webhooks",
             "isolation_rules",

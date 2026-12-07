@@ -31,7 +31,6 @@ describe("EntityBreadcrumbs", () => {
     isPublic: true,
     isToplevel: false,
     bulkOperationsReadonly: false,
-    bulkOperationsReadonlyRequired: false,
     hasOngoingChanges: false,
     attrs: [],
     webhooks: [],

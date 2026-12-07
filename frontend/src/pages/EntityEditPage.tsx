@@ -207,9 +207,8 @@ export const EntityEditPage: FC = () => {
         );
       } else {
         const bulkOperationsReadonly =
-          !entity?.bulkOperationsReadonlyRequired &&
           entityForm.bulkOperationsReadonly !==
-            (entity?.bulkOperationsReadonly ?? false)
+          (entity?.bulkOperationsReadonly ?? false)
             ? entityForm.bulkOperationsReadonly
             : undefined;
         await aironeApiClient.updateEntity(
@@ -301,13 +300,7 @@ export const EntityEditPage: FC = () => {
       </PageHeader>
 
       <EntityForm
-        bulkOperationsPolicy={
-          entity
-            ? entity.bulkOperationsReadonlyRequired
-              ? "required"
-              : "editable"
-            : undefined
-        }
+        showBulkOperationsSetting={entity !== undefined}
         referralEntities={referralEntities}
         control={control}
         setValue={setValue}

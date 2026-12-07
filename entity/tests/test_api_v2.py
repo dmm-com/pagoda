@@ -102,20 +102,6 @@ class ViewTest(AironeViewTest):
         )
         self.assertEqual(self.client.delete(delete_url).status_code, 204)
 
-    @patch(
-        "airone.lib.custom_view.bulk_readonly_entity_names", return_value=frozenset({"test-entity"})
-    )
-    @patch.object(Job, "run")
-    def test_required_bulk_operations_policy_cannot_be_disabled(self, _, __):
-        model_url = f"/entity/api/v2/{self.entity.id}/"
-        response = self.client.put(
-            model_url, {"bulk_operations_readonly": False}, "application/json"
-        )
-        self.assertEqual(response.status_code, 202, response.content)
-        self.assertTrue(self.client.get(model_url).json()["bulk_operations_readonly"])
-        self.assertTrue(self.client.get(model_url).json()["bulk_operations_readonly_required"])
-        self.assertIn(self.entity.id, Entity.bulk_readonly_models().values_list("pk", flat=True))
-
     def test_retrieve_entity(self):
         self.entity.attrs.all().delete()
         self.entity.webhooks.all().delete()
@@ -127,7 +113,6 @@ class ViewTest(AironeViewTest):
                 "id": self.entity.id,
                 "is_toplevel": False,
                 "bulk_operations_readonly": False,
-                "bulk_operations_readonly_required": False,
                 "item_name_pattern": "",
                 "item_name_type": "US",
                 "name": "test-entity",

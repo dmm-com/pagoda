@@ -79,9 +79,3 @@ def call_custom(handler_name: str, spec_name: str | None = None, *args: Any, **k
         return results[-1]
 
     return HttpResponse("Custom view of %s doesn't exist" % handler_name, status=500)
-
-
-def bulk_readonly_entity_names() -> frozenset[str]:
-    """Return model names that custom views exclude from entry bulk operations."""
-    handler = "bulk_readonly_entity_names"
-    return frozenset(call_custom(handler)) if is_custom(handler) else frozenset()

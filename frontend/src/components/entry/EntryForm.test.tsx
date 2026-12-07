@@ -31,7 +31,6 @@ describe("EntryForm", () => {
     note: "",
     isToplevel: false,
     bulkOperationsReadonly: false,
-    bulkOperationsReadonlyRequired: false,
     hasOngoingChanges: false,
     permission: ACLType.Full,
     attrs: [
