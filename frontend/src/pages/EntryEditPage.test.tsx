@@ -404,6 +404,25 @@ describe("EntryEditPage", () => {
         expect(screen.getByText("新規アイテムの作成")).toBeInTheDocument();
       });
     });
+
+    test("can save a new item whose name is generated from attributes", async () => {
+      server.use(
+        http.get("http://localhost/entity/api/v2/2/", () =>
+          HttpResponse.json({ ...mockEntity, item_name_type: "AT" }),
+        ),
+      );
+      await renderEditPage("/ui/entities/2/entries/new");
+
+      const attribute = await screen.findByRole("textbox");
+      expect(screen.queryByLabelText("アイテム名")).not.toBeInTheDocument();
+      const saveButton = screen.getByRole("button", { name: "保存" });
+      expect(saveButton).toBeDisabled();
+
+      fireEvent.change(attribute, { target: { value: "generated name" } });
+      fireEvent.blur(attribute);
+
+      await waitFor(() => expect(saveButton).toBeEnabled());
+    });
   });
 
   describe("loading state", () => {
