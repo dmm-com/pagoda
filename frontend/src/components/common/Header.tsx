@@ -23,7 +23,7 @@ import {
 } from "@mui/material";
 import { OverridableComponent } from "@mui/material/OverridableComponent";
 import { styled, useTheme } from "@mui/material/styles";
-import { FC, Fragment, MouseEvent, useMemo, useState } from "react";
+import { FC, Fragment, MouseEvent, ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import { useTranslation } from "../../hooks/useTranslation";
@@ -177,6 +177,12 @@ const SearchBoxWrapper = styled(Box)(({ theme }) => ({
   },
 }));
 
+const HeaderAddonWrapper = styled(Box)({
+  display: "flex",
+  alignItems: "center",
+  flexShrink: 0,
+});
+
 const NavDrawerBox = styled("nav")({
   width: "280px",
   maxWidth: "80vw",
@@ -191,7 +197,11 @@ const NavMenuSearchBox = styled(Box)(({ theme }) => ({
   },
 }));
 
-export const Header: FC = () => {
+interface Props {
+  headerAddon?: ReactNode;
+}
+
+export const Header: FC<Props> = ({ headerAddon }) => {
   const serverContext = ServerContext.getInstance();
 
   const { t } = useTranslation();
@@ -502,6 +512,9 @@ export const Header: FC = () => {
                   inputSx={{ height: "42px", "& input": { py: "9px" } }}
                 />
               </SearchBoxWrapper>
+              {headerAddon != null && (
+                <HeaderAddonWrapper>{headerAddon}</HeaderAddonWrapper>
+              )}
             </ActionMenuBox>
           </StyledToolbar>
         </StyledAppBar>

@@ -120,6 +120,14 @@ describe("Header", () => {
 
       expect(screen.getByPlaceholderText("Search")).toBeInTheDocument();
     });
+
+    test("should render an optional header addon", () => {
+      render(<Header headerAddon={<span>Help addon</span>} />, {
+        wrapper: TestWrapper,
+      });
+
+      expect(screen.getByText("Help addon")).toBeInTheDocument();
+    });
   });
 
   describe("user menu", () => {
