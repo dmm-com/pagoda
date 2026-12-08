@@ -42,6 +42,7 @@
           headerColor: {% if airone.HEADER_COLOR %}"{{ airone.HEADER_COLOR|safe }}"{% else %}null{% endif %},
           flags: {
               webhook: {{ airone_flags.WEBHOOK|yesno:"true,false" }},
+              helpIcon: {{ airone_flags.HELP_ICON|yesno:"true,false" }},
           },
           frontendPluginEntityOverrides: {{ airone.FRONTEND_PLUGIN_ENTITY_OVERRIDES|safe }},
       };

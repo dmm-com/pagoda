@@ -28,7 +28,7 @@ describe("ServerContext", () => {
         { name: "Links", children: [{ name: "a", url: "https://a.test" }] },
       ],
       headerColor: null,
-      flags: { webhook: false },
+      flags: { webhook: false, helpIcon: true },
       frontendPluginEntityOverrides: {
         "10": { plugin: "sample", pages: ["entry.list"] },
       },
@@ -40,7 +40,7 @@ describe("ServerContext", () => {
     expect(context.extendedGeneralParameters).toEqual({ key: "value" });
     expect(context.extendedHeaderMenus).toHaveLength(1);
     expect(context.headerColor).toBeUndefined();
-    expect(context.flags).toEqual({ webhook: false });
+    expect(context.flags).toEqual({ webhook: false, helpIcon: true });
     expect(context.frontendPluginEntityOverrides).toEqual({
       "10": { plugin: "sample", pages: ["entry.list"] },
     });
@@ -65,8 +65,17 @@ describe("ServerContext", () => {
     expect(context.user).toBeUndefined();
     expect(context.extendedGeneralParameters).toEqual({});
     expect(context.extendedHeaderMenus).toEqual([]);
-    expect(context.flags).toEqual({ webhook: true });
+    expect(context.flags).toEqual({ webhook: true, helpIcon: false });
     expect(context.frontendPluginEntityOverrides).toEqual({});
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  test("defaults helpIcon when using an older flags context", () => {
+    const context = new ServerContext({
+      flags: { webhook: false },
+    });
+
+    expect(context.flags).toEqual({ webhook: false, helpIcon: false });
     expect(console.warn).not.toHaveBeenCalled();
   });
 
@@ -79,7 +88,7 @@ describe("ServerContext", () => {
 
     expect(context.title).toBe("Pagoda");
     expect(context.extendedHeaderMenus).toEqual([]);
-    expect(context.flags).toEqual({ webhook: true });
+    expect(context.flags).toEqual({ webhook: true, helpIcon: false });
     expect(console.warn).toHaveBeenCalledTimes(2);
   });
 

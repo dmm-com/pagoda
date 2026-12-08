@@ -412,6 +412,7 @@ class Common(Configuration):  # type: ignore[misc]
     # flags to enable/disable AirOne core features
     AIRONE_FLAGS: dict[str, bool] = {
         "WEBHOOK": env.bool("AIRONE_FLAGS_WEBHOOK", True),
+        "HELP_ICON": env.bool("AIRONE_HELP_ICON", False),
     }
 
     try:
