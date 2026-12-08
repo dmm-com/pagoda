@@ -31,6 +31,14 @@ class EntryAPI(APIView):
                 "result": "Validation Error",
                 "details": ["(%s) %s" % (k, ",".join(e)) for k, e in sel.errors.items()],
             }
+            # Validation errors raised from ``PostEntrySerializer.validate`` are
+            # non-field errors. Preserve the structured AirOne error shape for
+            # clients that need to distinguish validation failures by code.
+            if "non_field_errors" in sel.errors:
+                ret["non_field_errors"] = [
+                    {"code": "AE-121000", "message": str(error)}
+                    for error in sel.errors["non_field_errors"]
+                ]
             return Response(ret, status=status.HTTP_400_BAD_REQUEST)
 
         # checking that target user has permission to create an entry
