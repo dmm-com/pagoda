@@ -30,7 +30,7 @@ export class User {
   }
 }
 
-type FlagKey = "webhook";
+type FlagKey = "webhook" | "helpIcon";
 
 // Type extension for the window object
 declare global {
@@ -110,8 +110,10 @@ const djangoContextSchema = z.object({
   ),
   flags: withFallback(
     "flags",
-    z.object({ webhook: z.boolean() }).default({ webhook: true }),
-    { webhook: true },
+    z
+      .object({ webhook: z.boolean(), helpIcon: z.boolean().default(false) })
+      .default({ webhook: true, helpIcon: false }),
+    { webhook: true, helpIcon: false },
   ),
   frontendPluginEntityOverrides: withFallback(
     "frontendPluginEntityOverrides",

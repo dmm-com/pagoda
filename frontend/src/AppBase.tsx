@@ -8,6 +8,7 @@ import { AppRouter } from "routes/AppRouter";
 import "i18n/config";
 
 interface Props {
+  headerAddon?: ReactNode;
   customRoutes?: {
     path: string;
     element: ReactNode;
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export const AppBase: FC<Props> = ({
+  headerAddon,
   customRoutes,
   customIframeRoutes,
   plugins = [],
@@ -37,6 +39,7 @@ export const AppBase: FC<Props> = ({
       <ErrorHandler>
         <CheckTerms>
           <AppRouter
+            headerAddon={headerAddon}
             customRoutes={allCustomRoutes}
             customIframeRoutes={customIframeRoutes}
             pluginMap={pluginMap}

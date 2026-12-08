@@ -190,6 +190,7 @@ const ErrorBridge: FC = () => {
 };
 
 interface Props {
+  headerAddon?: ReactNode;
   customRoutes?: {
     path: string;
     element: ReactNode;
@@ -202,6 +203,7 @@ interface Props {
 }
 
 export const AppRouter: FC<Props> = ({
+  headerAddon,
   customRoutes,
   customIframeRoutes,
   pluginMap = new Map(),
@@ -243,7 +245,7 @@ export const AppRouter: FC<Props> = ({
           path="/"
           element={
             <>
-              <Header />
+              <Header headerAddon={headerAddon} />
               {/* page chunks resolved by the routes below are shown here */}
               <Suspense fallback={<Loading />}>
                 <Outlet />
