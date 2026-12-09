@@ -27,7 +27,7 @@ class EntryAPI(APIView):
         raw_request_data = deepcopy(request.data)
 
         if not sel.is_valid():
-            ret = {
+            ret: dict[str, Any] = {
                 "result": "Validation Error",
                 "details": ["(%s) %s" % (k, ",".join(e)) for k, e in sel.errors.items()],
             }
