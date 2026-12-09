@@ -1455,9 +1455,9 @@ class EntityDetailSerializer(EntityListSerializer):
         # Webhook settings carry credentials for the receiving endpoint (e.g. an
         # Authorization header) and the URL itself may embed secrets. Only users
         # who are allowed to edit them (EntityUpdateSerializer requires Writable)
-        # receive the configuration; readers get an empty list.
-        user = self.context["request"].user
-        if not user.has_permission(instance, ACLType.Writable):
+        # receive the configuration; readers get an empty list. The permission
+        # level computed for the response is reused to avoid re-evaluating ACLs.
+        if ret["permission"] < ACLType.Writable.value:
             ret["webhooks"] = []
 
         return ret
