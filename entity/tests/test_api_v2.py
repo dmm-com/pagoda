@@ -534,6 +534,62 @@ class ViewTest(AironeViewTest):
             ],
         )
 
+    def test_retrieve_entity_hides_webhooks_from_readable_only_user(self):
+        webhook: Webhook = self.entity.webhooks.first()
+        webhook.headers = [{"header_key": "Authorization", "header_value": "Bearer secret"}]
+        webhook.save()
+
+        # The user can read the entity but is not allowed to edit its webhooks
+        self.entity.is_public = False
+        self.entity.save()
+        self.role.users.add(self.user)
+        self.entity.readable.roles.add(self.role)
+
+        resp = self.client.get("/entity/api/v2/%d/" % self.entity.id)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.json()["webhooks"], [])
+        self.assertNotIn("Bearer secret", resp.content.decode())
+
+        # The reader cannot send the (empty) list back to change stored webhooks
+        resp = self.client.put(
+            "/entity/api/v2/%d/" % self.entity.id,
+            json.dumps({"webhooks": [{"id": webhook.id, "url": "https://example.com/"}]}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        webhook.refresh_from_db()
+        self.assertEqual(webhook.url, "http://airone.com/")
+        self.assertEqual(
+            webhook.headers, [{"header_key": "Authorization", "header_value": "Bearer secret"}]
+        )
+
+        # Once the user is allowed to edit the entity (and so its webhooks),
+        # the configuration is returned so that it can be edited
+        self.entity.writable.roles.add(self.role)
+        resp = self.client.get("/entity/api/v2/%d/" % self.entity.id)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(resp.json()["webhooks"]), 1)
+        self.assertEqual(resp.json()["webhooks"][0]["id"], webhook.id)
+        self.assertEqual(
+            resp.json()["webhooks"][0]["headers"],
+            [{"header_key": "Authorization", "header_value": "Bearer secret"}],
+        )
+
+    def test_retrieve_entity_returns_webhooks_to_superuser(self):
+        webhook: Webhook = self.entity.webhooks.first()
+        webhook.headers = [{"header_key": "Authorization", "header_value": "Bearer secret"}]
+        webhook.save()
+        self.entity.is_public = False
+        self.entity.save()
+
+        self.admin_login()
+        resp = self.client.get("/entity/api/v2/%d/" % self.entity.id)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            resp.json()["webhooks"][0]["headers"],
+            [{"header_key": "Authorization", "header_value": "Bearer secret"}],
+        )
+
     def test_retrieve_entity_with_invalid_param(self):
         resp = self.client.get("/entity/api/v2/%d/" % 9999)
         self.assertEqual(resp.status_code, 404)
@@ -5471,6 +5527,19 @@ class ReadonlyUserPermissionTest(AironeViewTest):
     def test_retrieve_entity_is_allowed_for_readonly_user(self):
         resp = self.client.get(f"/entity/api/v2/{self.entity.id}/")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+    def test_retrieve_entity_hides_webhooks_from_readonly_user(self):
+        # The entity is public, but a read-only user can never edit its webhooks
+        webhook = Webhook.objects.create(
+            url="https://example.com/",
+            headers=[{"header_key": "X-Api-Key", "header_value": "secret-key"}],
+        )
+        self.entity.webhooks.add(webhook)
+
+        resp = self.client.get(f"/entity/api/v2/{self.entity.id}/")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.json()["webhooks"], [])
+        self.assertNotIn("secret-key", resp.content.decode())
 
     def test_create_entry_is_forbidden_for_readonly_user(self):
         params = {"name": "new-entry", "attrs": []}

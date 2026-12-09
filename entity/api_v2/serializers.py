@@ -1449,6 +1449,19 @@ class EntityDetailSerializer(EntityListSerializer):
             "delete_chain_exclude_entities",
         ]
 
+    def to_representation(self, instance: Entity) -> dict[str, Any]:
+        ret = super().to_representation(instance)
+
+        # Webhook settings carry credentials for the receiving endpoint (e.g. an
+        # Authorization header) and the URL itself may embed secrets. Only users
+        # who are allowed to edit them (EntityUpdateSerializer requires Writable)
+        # receive the configuration; readers get an empty list.
+        user = self.context["request"].user
+        if not user.has_permission(instance, ACLType.Writable):
+            ret["webhooks"] = []
+
+        return ret
+
     @extend_schema_field(serializers.ListField(child=EntityDetailAttributeSerializer()))
     def get_attrs(self, obj: Entity) -> list[EntityDetailAttribute]:
         user = User.objects.get(id=self.context["request"].user.id)
