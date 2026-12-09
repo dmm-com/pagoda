@@ -1509,7 +1509,10 @@ def rollback_bulk_update_entries(
                 _skip(entry.id, attr.id, "The attribute had no value before the bulk edit job.")
                 continue
 
-            old_attrv = AttributeValue.objects.filter(id=change.old_attrv_id).first()
+            # Restore only a top-level value of this attribute, never one of another attribute.
+            old_attrv = AttributeValue.objects.filter(
+                id=change.old_attrv_id, parent_attr=attr, parent_attrv__isnull=True
+            ).first()
             if old_attrv is None:
                 _skip(entry.id, attr.id, "The previous value no longer exists.")
                 continue
