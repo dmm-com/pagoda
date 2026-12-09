@@ -215,6 +215,11 @@ def do_edit_passwd(request: HttpRequest, user_id: int, recv_data: dict[str, Any]
     if int(cast(int, request.user.id)) != int(user_id):
         return HttpResponse("You don't have permission to access this object", status=400)
 
+    # Accounts authenticated externally (like LDAP) must not get a local password,
+    # because ModelBackend would then accept it without the external provider.
+    if user.authenticate_type != User.AuthenticateType.AUTH_TYPE_LOCAL:
+        return HttpResponse("It is not allowed to change password of non-local account", status=400)
+
     # When not have a password, don't check old password.
     if user.password:
         # Whether recv_data matches the old password
