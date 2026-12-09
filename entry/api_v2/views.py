@@ -1620,12 +1620,22 @@ class EntryBulkDeleteAPI(generics.DestroyAPIView[Any]):
                 limit=self.internal_limit,
             )
 
-            entries = Entry.objects.filter(
-                id__in=[x.entry["id"] for x in results.ret_values],
-                schema=target_model,
-                is_active=True,
-            ).exclude(id__in=ids)
+            entries = (
+                Entry.objects.filter(
+                    id__in=[x.entry["id"] for x in results.ret_values],
+                    schema=target_model,
+                    is_active=True,
+                )
+                .exclude(id__in=ids)
+                .select_related("schema")
+            )
+            # The search can match items the user cannot write (or even read). Those are
+            # skipped rather than rejected: unlike explicit ids, this set was not chosen
+            # item by item, and the explicitly selected items are already being deleted.
+            acl_reader = ACLReader(user)
             for entry in entries:
+                if not acl_reader.has_permission(entry, ACLType.Writable):
+                    continue
                 another_job: Job = Job.new_delete_entry_v2(user, entry, params={"is_bulk": True})
                 another_job.run()
 
