@@ -89,7 +89,7 @@ export const entityMessages = defineMessages({
     "entity.form.aclMenuTitle": "ACL設定",
     "entity.form.aclMenuSubtitle": "属性の権限を設定",
     "entity.form.mandatoryMenuTitle": "必須設定",
-    "entity.form.modelRules": "適用するモデルルール(複数可)",
+    "entity.form.modelRules": "適用するモデルの制約(複数可)",
     "entity.form.modelRulesHint":
       "選択したルールの属性は保存時に追加されます。ルールを外しても追加済みの属性は残り、編集できるようになります",
     "entity.form.ruleLockedTooltip":

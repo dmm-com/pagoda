@@ -3,9 +3,9 @@ import { defineMessages } from "../defineMessages";
 export const modelRuleMessages = defineMessages({
   ja: {
     // ModelRuleListPage / ModelRuleList
-    "modelRule.list.title": "モデルルール一覧",
+    "modelRule.list.title": "モデルの制約一覧",
     "modelRule.list.createButton": "新規ルールを追加",
-    "modelRule.list.empty": "モデルルールはまだありません",
+    "modelRule.list.empty": "モデルの制約はまだありません",
     "modelRule.list.column.name": "ルール名",
     "modelRule.list.column.note": "備考",
     "modelRule.list.column.attributes": "属性数",
@@ -18,9 +18,9 @@ export const modelRuleMessages = defineMessages({
     "modelRule.list.deleteFailed": "ルールの削除に失敗しました",
 
     // ModelRuleEditPage / ModelRuleForm
-    "modelRule.target": "モデルルール",
-    "modelRule.edit.breadcrumb": "モデルルール編集",
-    "modelRule.edit.createTitle": "新規モデルルールの作成",
+    "modelRule.target": "モデルの制約",
+    "modelRule.edit.breadcrumb": "モデルの制約編集",
+    "modelRule.edit.createTitle": "新規モデルの制約の作成",
     "modelRule.edit.errorDetail": '詳細: "{{message}}"',
     "modelRule.form.name": "ルール名",
     "modelRule.form.nameRequired": "ルール名は必須です",

@@ -12,7 +12,7 @@ export const headerMessages = defineMessages({
     manageGroups: "グループ管理",
     manageRoles: "ロール管理",
     manageTriggers: "トリガー管理",
-    manageModelRules: "モデルルール管理",
+    manageModelRules: "モデルの制約管理",
     importData: "データのインポート",
     previousVersion: "旧デザイン",
     currentUser: "としてログイン",

@@ -65,7 +65,7 @@ describe("ModelRuleList", () => {
     });
 
     expect(
-      screen.getByText("モデルルールはまだありません"),
+      screen.getByText("モデルの制約はまだありません"),
     ).toBeInTheDocument();
   });
 });
