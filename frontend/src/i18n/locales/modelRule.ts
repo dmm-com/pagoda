@@ -29,8 +29,6 @@ export const modelRuleMessages = defineMessages({
     "modelRule.form.attrName": "属性名",
     "modelRule.form.attrNameRequired": "属性名は必須です",
     "modelRule.form.attrType": "属性型",
-    "modelRule.form.referral": "参照先モデル(複数可)",
-    "modelRule.form.referralRequired": "参照先モデルを指定してください",
     "modelRule.form.defaultValue": "デフォルト値",
     "modelRule.form.defaultValueUnsupported":
       "配列型の属性にはデフォルト値を設定できません",
@@ -71,8 +69,6 @@ export const modelRuleMessages = defineMessages({
     "modelRule.form.attrName": "Attribute name",
     "modelRule.form.attrNameRequired": "Attribute name is required",
     "modelRule.form.attrType": "Attribute type",
-    "modelRule.form.referral": "Referred models (multiple allowed)",
-    "modelRule.form.referralRequired": "Specify the referred models",
     "modelRule.form.defaultValue": "Default value",
     "modelRule.form.defaultValueUnsupported":
       "Default values cannot be set for array types",

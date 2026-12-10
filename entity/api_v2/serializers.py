@@ -1139,16 +1139,9 @@ class EntitySerializer(serializers.ModelSerializer[Entity]):
 
 
 class ModelRuleAttributeSerializer(serializers.ModelSerializer[ModelRuleAttribute]):
-    referral = serializers.PrimaryKeyRelatedField(
-        queryset=Entity.objects.filter(is_active=True),
-        many=True,
-        required=False,
-        default=[],
-    )
-
     class Meta:
         model = ModelRuleAttribute
-        fields = ["id", "name", "type", "referral", "default_value"]
+        fields = ["id", "name", "type", "default_value"]
 
     def validate_type(self, type: int) -> int:
         if type not in AttrTypeValue.values():
@@ -1158,19 +1151,11 @@ class ModelRuleAttributeSerializer(serializers.ModelSerializer[ModelRuleAttribut
 
     def validate(self, attr: dict[str, Any]) -> dict[str, Any]:
         attr_type: int = attr["type"]
-        referral_ids = [ref.id for ref in attr.get("referral", [])]
-
-        if attr_type & AttrType.OBJECT and not referral_ids:
-            raise RequiredParameterError("When specified object type, referral field is required")
 
         default_value = attr.get("default_value")
         if default_value is not None:
             if not EntityAttr(type=attr_type).validate_default_value(default_value):
                 raise ValidationError("default_value is invalid for the attribute type")
-            try:
-                EntityAttr.validate_default_object_referrals(attr_type, default_value, referral_ids)
-            except ValueError as exc:
-                raise ValidationError(str(exc)) from exc
 
         return attr
 
@@ -1218,7 +1203,6 @@ class ModelRuleSerializer(serializers.ModelSerializer[ModelRule]):
 
         # The submitted order is the order of the attributes in the rule
         for position, attr_data in enumerate(attributes_data):
-            referral = attr_data.pop("referral", [])
             found = existing.get(attr_data["name"])
             rule_attr = found if found is not None else ModelRuleAttribute(rule=rule)
             for key, value in attr_data.items():
@@ -1226,7 +1210,6 @@ class ModelRuleSerializer(serializers.ModelSerializer[ModelRule]):
             rule_attr.index = position
             rule_attr._history_user = user
             rule_attr.save()
-            rule_attr.referral.set(referral)
 
     def create(self, validated_data: dict[str, Any]) -> ModelRule:
         user = self._current_user()
@@ -1260,7 +1243,6 @@ class ModelRuleAttributeTemplate(TypedDict):
 
     name: str
     type: int
-    referral: list[int]
     default_value: Any
 
 
@@ -1268,9 +1250,7 @@ def resolve_model_rules(rule_ids: list[int]) -> list[ModelRule]:
     """Fetches the active ModelRules; raises 400 when any of the IDs is unknown or inactive"""
     unique_ids = sorted(set(rule_ids))
     rules = list(
-        ModelRule.objects.filter(id__in=unique_ids, is_active=True).prefetch_related(
-            "attributes__referral"
-        )
+        ModelRule.objects.filter(id__in=unique_ids, is_active=True).prefetch_related("attributes")
     )
     found = {rule.id for rule in rules}
     missing = [str(rule_id) for rule_id in unique_ids if rule_id not in found]
@@ -1283,24 +1263,21 @@ def resolve_model_rules(rule_ids: list[int]) -> list[ModelRule]:
 def build_rule_templates(rules: list[ModelRule]) -> dict[str, ModelRuleAttributeTemplate]:
     """Merges the attribute definitions of the rules by name.
 
-    Only name, type and referral are compared across rules; default_value is not.
+    Only name and type are compared across rules; default_value is not.
     """
     templates: dict[str, ModelRuleAttributeTemplate] = {}
     for rule in rules:
         for rule_attr in rule.attributes.all():
-            referral_ids = sorted(ref.id for ref in rule_attr.referral.all())
             template = templates.get(rule_attr.name)
             if template is None:
                 templates[rule_attr.name] = ModelRuleAttributeTemplate(
                     name=rule_attr.name,
                     type=rule_attr.type,
-                    referral=referral_ids,
                     default_value=rule_attr.default_value,
                 )
-            elif template["type"] != rule_attr.type or template["referral"] != referral_ids:
+            elif template["type"] != rule_attr.type:
                 raise ValidationError(
-                    "Model rules conflict on attribute '%s' (type or referral differs)"
-                    % rule_attr.name
+                    "Model rules conflict on attribute '%s' (type differs)" % rule_attr.name
                 )
 
     return templates
@@ -1310,11 +1287,11 @@ def check_attr_against_templates(
     templates: dict[str, ModelRuleAttributeTemplate],
     name: str,
     attr_type: int | None,
-    referral_ids: list[int] | None,
 ) -> None:
-    """Raises 400 when an attribute with a rule-defined name differs in type or referral.
+    """Raises 400 when an attribute with a rule-defined name differs in type.
 
-    A None value means the caller did not send that field, so it is not compared.
+    A None value means the caller did not send the type, so it is not compared.
+    Referral is intentionally not compared.
     """
     template = templates.get(name)
     if template is None:
@@ -1324,17 +1301,22 @@ def check_attr_against_templates(
         raise ValidationError(
             "Attribute '%s' is defined by a model rule with a different type" % name
         )
-    if referral_ids is not None and sorted(referral_ids) != template["referral"]:
-        raise ValidationError(
-            "Attribute '%s' is defined by a model rule with a different referral" % name
-        )
 
 
 def template_to_attr_data(template: ModelRuleAttributeTemplate) -> dict[str, Any]:
+    """Builds the attribute data created from a rule template.
+
+    Object attributes need a referral, which a rule no longer holds, so they cannot be
+    created implicitly; the caller has to send them in "attrs" with their referral.
+    """
+    if template["type"] & AttrType.OBJECT:
+        raise ValidationError(
+            "Attribute '%s' is an object attribute defined by a model rule; "
+            "specify it in attrs with its referral" % template["name"]
+        )
     return {
         "name": template["name"],
         "type": template["type"],
-        "referral": list(template["referral"]),
         "default_value": template["default_value"],
     }
 
@@ -1404,8 +1386,7 @@ class EntityCreateSerializer(EntitySerializer):
         templates = build_rule_templates(resolve_model_rules(rule_ids))
         attrs: list[dict[str, Any]] = data.get("attrs", [])
         for attr in attrs:
-            referral_ids = [getattr(ref, "pk", ref) for ref in attr.get("referral", [])]
-            check_attr_against_templates(templates, attr["name"], attr["type"], referral_ids)
+            check_attr_against_templates(templates, attr["name"], attr["type"])
 
         given_names = {attr["name"] for attr in attrs}
         data["attrs"] = attrs + [
@@ -1548,7 +1529,7 @@ class EntityUpdateSerializer(EntitySerializer):
         if "rules" in data:
             rules = resolve_model_rules(data["rules"])
         else:
-            rules = list(entity.get_active_rules().prefetch_related("attributes__referral"))
+            rules = list(entity.get_active_rules().prefetch_related("attributes"))
 
         templates = build_rule_templates(rules)
         if not templates:
@@ -1576,24 +1557,14 @@ class EntityUpdateSerializer(EntitySerializer):
                 )
             if attr_name is None:
                 continue
-            referral_ids = (
-                [getattr(ref, "pk", ref) for ref in attr["referral"]]
-                if "referral" in attr
-                else None
-            )
-            check_attr_against_templates(templates, attr_name, attr.get("type"), referral_ids)
+            check_attr_against_templates(templates, attr_name, attr.get("type"))
 
         # Attributes that are not part of this request are checked against the stored state
         existing_names: set[str] = set()
         unchanged_attrs = entity.attrs.filter(is_active=True).exclude(id__in=payload_ids)
-        for existing in unchanged_attrs.prefetch_related("referral"):
+        for existing in unchanged_attrs:
             existing_names.add(existing.name)
-            check_attr_against_templates(
-                templates,
-                existing.name,
-                existing.type,
-                [ref.id for ref in existing.referral.all()],
-            )
+            check_attr_against_templates(templates, existing.name, existing.type)
 
         given_names = {
             attr["name"] for attr in attrs if "name" in attr and not attr.get("is_deleted")

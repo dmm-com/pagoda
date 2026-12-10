@@ -39,12 +39,6 @@ export interface ModelRuleAttribute {
   type: number;
   /**
    *
-   * @type {Array<number>}
-   * @memberof ModelRuleAttribute
-   */
-  referral?: Array<number>;
-  /**
-   *
    * @type {any}
    * @memberof ModelRuleAttribute
    */
@@ -78,7 +72,6 @@ export function ModelRuleAttributeFromJSONTyped(
     id: json["id"],
     name: json["name"],
     type: json["type"],
-    referral: json["referral"] == null ? undefined : json["referral"],
     defaultValue:
       json["default_value"] === undefined
         ? undefined
@@ -103,7 +96,6 @@ export function ModelRuleAttributeToJSONTyped(
   return {
     name: value["name"],
     type: value["type"],
-    referral: value["referral"],
     default_value: value["defaultValue"],
   };
 }

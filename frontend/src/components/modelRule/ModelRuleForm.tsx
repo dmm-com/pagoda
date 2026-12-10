@@ -19,7 +19,6 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import {
-  Autocomplete,
   Box,
   Button,
   IconButton,
@@ -36,10 +35,8 @@ import { FC, Fragment } from "react";
 import {
   Control,
   Controller,
-  FieldErrors,
   UseFormSetValue,
   useFieldArray,
-  useFormState,
   useWatch,
 } from "react-hook-form";
 
@@ -53,29 +50,18 @@ import {
 } from "components/common/Table";
 import { getReorderIndices } from "components/entity/entityForm/AttributesFields";
 import { useTranslation } from "hooks/useTranslation";
-import { AttributeTypes, BaseAttributeTypes } from "services/Constants";
-import { fuzzyMatch } from "services/StringUtil";
-
-interface Referral {
-  id: number;
-  name: string;
-}
+import { AttributeTypes } from "services/Constants";
 
 interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
-  referralEntities: Referral[];
 }
 
 const ATTRIBUTE_TYPE_OPTIONS = Object.values(AttributeTypes);
 
-const isObjectType = (type: number): boolean =>
-  (type & BaseAttributeTypes.object) !== 0;
-
 interface RowProps {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
-  referralEntities: Referral[];
   index: number;
   // Stable id of the row used by the drag-and-drop context
   sortableId: string;
@@ -85,13 +71,11 @@ interface RowProps {
 const AttributeRow: FC<RowProps> = ({
   control,
   setValue,
-  referralEntities,
   index,
   sortableId,
   onRemove,
 }) => {
   const { t } = useTranslation();
-  const { errors } = useFormState({ control });
   const type = useWatch({ control, name: `attributes.${index}.type` });
   const {
     attributes,
@@ -109,9 +93,6 @@ const AttributeRow: FC<RowProps> = ({
       ? { position: "relative" as const, zIndex: 1, opacity: 0.7 }
       : {}),
   };
-  const referralError = (errors as FieldErrors<Schema>).attributes?.[index]
-    ?.referral?.message;
-
   return (
     <StyledTableRow ref={setNodeRef} style={rowStyle}>
       <TableCell sx={{ verticalAlign: "top", width: "60px" }}>
@@ -153,12 +134,6 @@ const AttributeRow: FC<RowProps> = ({
               onChange={(event) => {
                 const nextType = Number(event.target.value);
                 field.onChange(nextType);
-                // Referral and default value only apply to some types
-                if (!isObjectType(nextType)) {
-                  setValue(`attributes.${index}.referral`, [], {
-                    shouldDirty: true,
-                  });
-                }
                 setValue(`attributes.${index}.defaultValue`, "", {
                   shouldDirty: true,
                 });
@@ -172,45 +147,6 @@ const AttributeRow: FC<RowProps> = ({
             </Select>
           )}
         />
-      </TableCell>
-      <TableCell sx={{ verticalAlign: "top" }}>
-        {isObjectType(type) && (
-          <Controller
-            name={`attributes.${index}.referral`}
-            control={control}
-            render={({ field }) => (
-              <Autocomplete
-                {...field}
-                multiple
-                size="small"
-                options={referralEntities}
-                getOptionLabel={(option: Referral) => option.name}
-                filterOptions={(options, state) =>
-                  options.filter((option) =>
-                    fuzzyMatch(option.name, state.inputValue),
-                  )
-                }
-                isOptionEqualToValue={(option: Referral, value: Referral) =>
-                  option.id === value.id
-                }
-                onChange={(_e, value: Referral[]) =>
-                  setValue(`attributes.${index}.referral`, value, {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  })
-                }
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    placeholder={t("modelRule.form.selectPlaceholder")}
-                    error={referralError !== undefined}
-                    helperText={referralError}
-                  />
-                )}
-              />
-            )}
-          />
-        )}
       </TableCell>
       <TableCell sx={{ verticalAlign: "top" }}>
         {EDITABLE_DEFAULT_VALUE_TYPES.has(type) ? (
@@ -255,11 +191,7 @@ const AttributeRow: FC<RowProps> = ({
   );
 };
 
-export const ModelRuleForm: FC<Props> = ({
-  control,
-  setValue,
-  referralEntities,
-}) => {
+export const ModelRuleForm: FC<Props> = ({ control, setValue }) => {
   const { t } = useTranslation();
   const { fields, append, remove, move } = useFieldArray({
     control,
@@ -337,9 +269,6 @@ export const ModelRuleForm: FC<Props> = ({
                   {t("modelRule.form.attrType")}
                 </HeaderTableCell>
                 <HeaderTableCell>
-                  {t("modelRule.form.referral")}
-                </HeaderTableCell>
-                <HeaderTableCell>
                   {t("modelRule.form.defaultValue")}
                 </HeaderTableCell>
                 <HeaderTableCell />
@@ -355,7 +284,6 @@ export const ModelRuleForm: FC<Props> = ({
                     <AttributeRow
                       control={control}
                       setValue={setValue}
-                      referralEntities={referralEntities}
                       index={index}
                       sortableId={field.id}
                       onRemove={() => remove(index)}
@@ -372,7 +300,6 @@ export const ModelRuleForm: FC<Props> = ({
             append({
               name: "",
               type: AttributeTypes.string.type,
-              referral: [],
               defaultValue: "",
             })
           }

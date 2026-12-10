@@ -10,7 +10,6 @@ const rule = (id: number, name: string, attrNames: string[]): ModelRule => ({
     id: id * 100 + index,
     name: attrName,
     type: 1,
-    referral: [],
     defaultValue: null,
   })),
 });

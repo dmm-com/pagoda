@@ -296,9 +296,7 @@ class ModelRuleAPI(viewsets.ModelViewSet[ModelRule]):
 
     def get_queryset(self) -> QuerySet[ModelRule]:
         return (
-            ModelRule.objects.filter(is_active=True)
-            .prefetch_related("attributes__referral")
-            .order_by("id")
+            ModelRule.objects.filter(is_active=True).prefetch_related("attributes").order_by("id")
         )
 
     def perform_destroy(self, instance: ModelRule) -> None:

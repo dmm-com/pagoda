@@ -322,15 +322,12 @@ class ModelRuleAttribute(models.Model):
     rule = models.ForeignKey(ModelRule, related_name="attributes", on_delete=models.CASCADE)
     name = models.CharField(max_length=200)
     type = models.IntegerField()
-    referral: "models.ManyToManyField[Entity, Entity]" = models.ManyToManyField(
-        "Entity", blank=True, related_name="referred_rule_attributes"
-    )
     default_value = models.JSONField(null=True, blank=True, default=None)
 
     # Position of the attribute in the rule; the order is kept as entered by the user
     index = models.IntegerField(default=0)
 
-    history = HistoricalRecords(m2m_fields=[referral])
+    history = HistoricalRecords()
 
     _history_user: Optional["User"]
 
@@ -406,7 +403,6 @@ class Entity(ACLBase):
         return (
             ModelRuleAttribute.objects.filter(rule__in=self.get_active_rules())
             .select_related("rule")
-            .prefetch_related("referral")
             .order_by("rule_id", "index", "id")
         )
 

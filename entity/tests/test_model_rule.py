@@ -17,7 +17,6 @@ class ModelRuleAPITest(AironeViewTest):
     def setUp(self):
         super().setUp()
         self.user: User = self.guest_login()
-        self.ref_entity: Entity = self.create_entity(self.user, "ref_entity")
 
     def _post(self, url, params, method="post"):
         return getattr(self.client, method)(url, json.dumps(params), "application/json")
@@ -28,7 +27,7 @@ class ModelRuleAPITest(AironeViewTest):
             "note": "for test",
             "attributes": [
                 {"name": "title", "type": AttrType.STRING, "default_value": "untitled"},
-                {"name": "ref", "type": AttrType.OBJECT, "referral": [self.ref_entity.id]},
+                {"name": "ref", "type": AttrType.OBJECT},
             ],
         }
         resp = self._post(RULE_API_URL, params)
@@ -39,7 +38,6 @@ class ModelRuleAPITest(AironeViewTest):
         attrs = {a.name: a for a in rule.attributes.all()}
         self.assertEqual(set(attrs), {"title", "ref"})
         self.assertEqual(attrs["title"].default_value, "untitled")
-        self.assertEqual(list(attrs["ref"].referral.all()), [self.ref_entity])
 
     def test_update_rule_replaces_attributes(self):
         rule = ModelRule.objects.create(name="rule1", created_user=self.user)
@@ -92,14 +90,23 @@ class ModelRuleAPITest(AironeViewTest):
         resp = self._post(RULE_API_URL, {"name": "dup", "attributes": []})
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_object_attribute_without_referral_returns_400(self):
+    def test_object_attribute_without_referral_is_allowed(self):
         params = {
             "name": "rule3",
             "attributes": [{"name": "ref", "type": AttrType.OBJECT}],
         }
         resp = self._post(RULE_API_URL, params)
-        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(ModelRule.objects.filter(name="rule3").exists())
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(ModelRule.objects.filter(name="rule3").exists())
+
+    def test_referral_in_rule_attribute_is_ignored(self):
+        params = {
+            "name": "rule4",
+            "attributes": [{"name": "ref", "type": AttrType.OBJECT, "referral": [1]}],
+        }
+        resp = self._post(RULE_API_URL, params)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("referral", resp.json()["attributes"][0])
 
 
 # Run the asynchronous create / edit jobs inline, as the existing entity API tests do
@@ -110,7 +117,6 @@ class EntityWithModelRuleTest(AironeViewTest):
         super().setUp()
         self.user: User = self.guest_login()
         self.ref_entity: Entity = self.create_entity(self.user, "ref_entity")
-        self.other_entity: Entity = self.create_entity(self.user, "other_entity")
 
         self.rule_title = ModelRule.objects.create(name="title_rule", created_user=self.user)
         ModelRuleAttribute.objects.create(
@@ -121,10 +127,7 @@ class EntityWithModelRuleTest(AironeViewTest):
         )
 
         self.rule_ref = ModelRule.objects.create(name="ref_rule", created_user=self.user)
-        ref_attr = ModelRuleAttribute.objects.create(
-            rule=self.rule_ref, name="ref", type=AttrType.OBJECT
-        )
-        ref_attr.referral.set([self.ref_entity])
+        ModelRuleAttribute.objects.create(rule=self.rule_ref, name="ref", type=AttrType.OBJECT)
 
     def _post_entity(self, name, attrs=None, rules=None):
         params = {"name": name, "attrs": attrs or [], "rules": rules or []}
@@ -136,7 +139,10 @@ class EntityWithModelRuleTest(AironeViewTest):
         )
 
     def test_create_entity_with_multiple_rules_creates_attributes(self):
-        resp = self._post_entity("entity-a", rules=[self.rule_title.id, self.rule_ref.id])
+        attrs = [{"name": "ref", "type": AttrType.OBJECT, "referral": [self.ref_entity.id]}]
+        resp = self._post_entity(
+            "entity-a", attrs=attrs, rules=[self.rule_title.id, self.rule_ref.id]
+        )
         self.assertEqual(resp.status_code, status.HTTP_202_ACCEPTED)
 
         entity = Entity.objects.get(name="entity-a")
@@ -163,17 +169,19 @@ class EntityWithModelRuleTest(AironeViewTest):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Entity.objects.filter(name="entity-c").exists())
 
-    def test_referral_mismatch_returns_400(self):
-        attrs = [
-            {
-                "name": "ref",
-                "type": AttrType.OBJECT,
-                "referral": [self.other_entity.id],
-            }
-        ]
-        resp = self._post_entity("entity-d", attrs=attrs, rules=[self.rule_ref.id])
+    def test_object_rule_attribute_without_attrs_entry_returns_400(self):
+        resp = self._post_entity("entity-d", rules=[self.rule_ref.id])
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Entity.objects.filter(name="entity-d").exists())
+
+    def test_object_rule_attribute_takes_referral_from_attrs(self):
+        attrs = [{"name": "ref", "type": AttrType.OBJECT, "referral": [self.ref_entity.id]}]
+        resp = self._post_entity("entity-i", attrs=attrs, rules=[self.rule_ref.id])
+        self.assertEqual(resp.status_code, status.HTTP_202_ACCEPTED)
+
+        entity = Entity.objects.get(name="entity-i")
+        ref_attr = EntityAttr.objects.get(parent_entity=entity, name="ref")
+        self.assertEqual(list(ref_attr.referral.values_list("id", flat=True)), [self.ref_entity.id])
 
     def test_conflicting_rules_return_400(self):
         conflict = ModelRule.objects.create(name="conflict_rule", created_user=self.user)

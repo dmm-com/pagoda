@@ -31,7 +31,6 @@ describe("ModelRuleList", () => {
                 id: 100,
                 name: "title",
                 type: AttributeTypes.string.type,
-                referral: [],
                 defaultValue: null,
               },
             ],

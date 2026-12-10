@@ -48,19 +48,9 @@ export const ModelRuleEditPage: FC = () => {
     ruleId != null ? () => aironeApiClient.getModelRule(ruleId) : null,
   );
 
-  // Referred models are chosen from the existing entities
-  const { data: referralEntities, isLoading: referralEntitiesLoading } =
-    usePagodaSWR(["entities"], async () => {
-      const entities = await aironeApiClient.getEntities();
-      return entities.results;
-    });
-
   const formValues = useMemo(
-    () =>
-      rule != null && referralEntities != null
-        ? toModelRuleFormValues(rule, referralEntities)
-        : undefined,
-    [rule, referralEntities],
+    () => (rule != null ? toModelRuleFormValues(rule) : undefined),
+    [rule],
   );
 
   const {
@@ -121,7 +111,7 @@ export const ModelRuleEditPage: FC = () => {
     navigate(-1);
   };
 
-  if (ruleLoading || referralEntitiesLoading) {
+  if (ruleLoading) {
     return <Loading />;
   }
 
@@ -153,11 +143,7 @@ export const ModelRuleEditPage: FC = () => {
       </PageHeader>
 
       <Box maxWidth="lg" mx="auto" mb="60px">
-        <ModelRuleForm
-          control={control}
-          setValue={setValue}
-          referralEntities={referralEntities ?? []}
-        />
+        <ModelRuleForm control={control} setValue={setValue} />
       </Box>
     </Box>
   );
