@@ -28,6 +28,13 @@ import {
 import { BaseAttributeTypes } from "services/Constants";
 import { ServerContext } from "services/ServerContext";
 import { processAttrDefaultValue } from "services/entity/Edit";
+import {
+  buildRuleNamesByAttr,
+  isRuleLockedAttr,
+} from "services/entity/ruleAttributes";
+
+// Upper bound of model rules offered in the creation form
+const MODEL_RULE_OPTION_LIMIT = 200;
 
 export const EntityEditPage: FC = () => {
   const { entityId } = useIdParams({ optional: ["entityId"] });
@@ -52,6 +59,18 @@ export const EntityEditPage: FC = () => {
       const entities = await aironeApiClient.getEntities();
       return entities.results;
     });
+
+  // Rule options are needed on both create and edit (to show applied rules)
+  const { data: modelRuleOptions, isLoading: modelRulesLoading } = usePagodaSWR(
+    ["modelRules", "all"],
+    async () => {
+      const rules = await aironeApiClient.getModelRules(
+        1,
+        MODEL_RULE_OPTION_LIMIT,
+      );
+      return rules.results;
+    },
+  );
 
   // Convert the fetched entity into the EntityFormSchema value shape.
   // Dirty fields are kept (via resetOptions below) while editing.
@@ -88,8 +107,15 @@ export const EntityEditPage: FC = () => {
 
   const handleSubmitOnValid = async (entityForm: Schema) => {
     // Adjusted attributes for the API
+    // Attributes defined by an applied rule are read-only here, so they are not sent
+    const ruleNamesByAttr = buildRuleNamesByAttr(
+      entityForm.rules ?? [],
+      modelRuleOptions ?? [],
+    );
     const attrs = entityForm.attrs
-      .filter((attr) => attr.isWritable)
+      .filter(
+        (attr) => attr.isWritable && !isRuleLockedAttr(attr, ruleNamesByAttr),
+      )
       .map((attr, index) => {
         // Convert defaultValue to appropriate type. An emptied input is sent
         // as null so the backend clears the stored default value.
@@ -204,6 +230,7 @@ export const EntityEditPage: FC = () => {
           webhooks,
           isolationRules,
           deleteChainExcludeEntityIds,
+          (entityForm.rules ?? []).map((rule) => rule.id),
         );
       } else {
         const bulkOperationsReadonly =
@@ -223,6 +250,7 @@ export const EntityEditPage: FC = () => {
           [...isolationRules, ...deletedIsolationRules],
           deleteChainExcludeEntityIds,
           bulkOperationsReadonly,
+          (entityForm.rules ?? []).map((rule) => rule.id),
         );
         if (bulkOperationsReadonly !== undefined) {
           ServerContext.getInstance()?.setBulkOperationsReadonly(
@@ -271,7 +299,7 @@ export const EntityEditPage: FC = () => {
     }
   }, [isSubmitSuccessful, entityId, navigate]);
 
-  if (entityLoading || referralEntitiesLoading) {
+  if (entityLoading || referralEntitiesLoading || modelRulesLoading) {
     return <Loading />;
   }
 
@@ -301,6 +329,7 @@ export const EntityEditPage: FC = () => {
 
       <EntityForm
         showBulkOperationsSetting={entity !== undefined}
+        modelRuleOptions={modelRuleOptions ?? []}
         referralEntities={referralEntities}
         control={control}
         setValue={setValue}
