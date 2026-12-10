@@ -179,7 +179,7 @@ def _preview_entity_row(user: User, row: dict[str, Any]) -> _RowOutcome:
     except RuntimeError as e:
         return _RowOutcome("error", str(e), [])
 
-    if not User.objects.filter(username=_text(row.get("created_user"))).exists():
+    if "created_user" in row and not User.objects.filter(username=row["created_user"]).exists():
         return _RowOutcome("error", "created_user does not exist", [])
 
     instance = Entity.objects.filter(id=row["id"]).first() if row.get("id") else None
@@ -209,13 +209,13 @@ def _preview_entity_attr_row(
     except RuntimeError as e:
         return _RowOutcome("error", str(e), [])
 
-    if not User.objects.filter(username=_text(row.get("created_user"))).exists():
+    if "created_user" in row and not User.objects.filter(username=row["created_user"]).exists():
         return _RowOutcome("error", "created_user does not exist", [])
 
     # A new attribute is written into its model, which AironeModelResource.skip_row()
     # checks after the spoofing check that _compare() mirrors. A model that the same
     # file creates does not exist yet and is the user's own.
-    if instance is None and _text(row.get("created_user")) == user.username:
+    if instance is None and row.get("created_user", user.username) == user.username:
         parent_entity = Entity.objects.filter(name=row["entity"]).first()
         if parent_entity and not user.has_permission(parent_entity, ACLType.Writable):
             return _RowOutcome("skip", "permission_denied", [])
@@ -231,6 +231,7 @@ def _compare(
     instance: Any | None,
 ) -> _RowOutcome:
     if instance is None:
+        row = {"created_user": user.username, **row}
         # Inhibits the spoofing, as AironeModelResource.skip_row() does.
         if _text(row.get("created_user")) != user.username:
             return _RowOutcome("skip", "spoofing", [])
@@ -247,7 +248,8 @@ def _compare(
     changes: list[dict[str, str | None]] = [
         {"field": f.name, "before": f.from_instance(instance), "after": f.from_row(row)}
         for f in fields
-        if f.from_instance(instance) != f.from_row(row)
+        if (f.name != "created_user" or f.name in row)
+        and f.from_instance(instance) != f.from_row(row)
     ]
     if not changes:
         return _RowOutcome("unchanged", None, [])

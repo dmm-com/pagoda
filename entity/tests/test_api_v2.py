@@ -4013,6 +4013,51 @@ class ViewTest(AironeViewTest):
         entity.refresh_from_db()
         self.assertEqual(entity.item_name_pattern, "")
 
+    def test_import_without_created_user_uses_importer_for_new_rows_only(self):
+        original_owner = User.objects.create(username="original-owner")
+        source = self.create_entity(
+            original_owner, "portable", attrs=[{"name": "value", "type": AttrType.STRING}]
+        )
+        exported = yaml.safe_load(
+            YAMLRenderer().render(
+                EntityImportExportRootSerializer(
+                    {"Entity": [source], "EntityAttr": list(source.attrs.all())}
+                ).data
+            )
+        )
+        source.attrs.all().delete()
+        Entity.objects.filter(pk=source.pk).delete()
+        model = exported["Entity"][0]
+        attr = exported["EntityAttr"][0]
+        for row in (model, attr):
+            self.assertNotIn("created_user", row)
+
+        payload = yaml.safe_dump(exported)
+        preview = self._preview_import(payload)
+        self.assertEqual(preview["summary"]["created"], 2, preview["rows"])
+        import_url = "/entity/api/v2/import"
+        response = self.client.post(import_url, payload, content_type="application/yaml")
+        self.assertEqual(response.status_code, 200)
+        imported_model = Entity.objects.get(pk=model["id"])
+        imported_attr = imported_model.attrs.get(pk=attr["id"])
+        self.assertEqual(imported_model.created_user, self.user)
+        self.assertEqual(imported_attr.created_user, self.user)
+
+        self.admin_login()
+        model["note"] = "updated note"
+        attr["is_mandatory"] = True
+        payload = yaml.safe_dump(exported)
+        preview = self._preview_import(payload)
+        self.assertEqual(preview["summary"]["updated"], 2, preview["rows"])
+        response = self.client.post(import_url, payload, content_type="application/yaml")
+        self.assertEqual(response.status_code, 200)
+        imported_model.refresh_from_db()
+        imported_attr.refresh_from_db()
+        self.assertEqual(imported_model.note, "updated note")
+        self.assertTrue(imported_attr.is_mandatory)
+        self.assertEqual(imported_model.created_user, self.user)
+        self.assertEqual(imported_attr.created_user, self.user)
+
     def test_import_preview_surfaces_rows_the_import_would_drop(self):
         self.admin_login()
         self._clear_entities()
