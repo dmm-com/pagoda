@@ -44,22 +44,31 @@ def check_entity_attr_row(
         raise RuntimeError("The parameter 'type' is mandatory when a new EntityAtter create")
 
 
-class EntityResource(AironeModelResource):
-    _IMPORT_INFO = {
-        "header": ["id", "name", "note", "item_name_pattern", "created_user", "status"],
-        "mandatory_keys": ["name", "created_user"],
-        "resource_module": "entity.admin",
-        "resource_model_name": "EntityResource",
-    }
-
-    DISALLOW_UPDATE_KEYS = ["created_user"]
-    OPTIONAL_IMPORT_KEYS = frozenset({"item_name_pattern"})
+class EntityImportResource(AironeModelResource):
+    OPTIONAL_IMPORT_KEYS = frozenset({"created_user"})
 
     user = fields.Field(
         column_name="created_user",
         attribute="created_user",
         widget=widgets.ForeignKeyWidget(User, "username"),
     )
+
+    def import_instance(self, instance: Any, row: dict[str, Any], **kwargs: Any) -> None:
+        if not instance.pk and "created_user" not in row and self.request_user is not None:
+            instance.created_user = self.request_user
+        super().import_instance(instance, row, **kwargs)
+
+
+class EntityResource(EntityImportResource):
+    _IMPORT_INFO = {
+        "header": ["id", "name", "note", "item_name_pattern", "created_user", "status"],
+        "mandatory_keys": ["name"],
+        "resource_module": "entity.admin",
+        "resource_model_name": "EntityResource",
+    }
+
+    DISALLOW_UPDATE_KEYS = ["created_user"]
+    OPTIONAL_IMPORT_KEYS = EntityImportResource.OPTIONAL_IMPORT_KEYS | {"item_name_pattern"}
 
     class Meta:
         model = Entity
@@ -78,7 +87,7 @@ class EntityResource(AironeModelResource):
         super().import_instance(instance, row, **kwargs)
 
 
-class EntityAttrResource(AironeModelResource):
+class EntityAttrResource(EntityImportResource):
     _IMPORT_INFO = {
         "header": [
             "id",
@@ -89,18 +98,13 @@ class EntityAttrResource(AironeModelResource):
             "created_user",
             "is_mandatory",
         ],
-        "mandatory_keys": ["name", "entity", "created_user"],
+        "mandatory_keys": ["name", "entity"],
         "resource_module": "entity.admin",
         "resource_model_name": "EntityAttrResource",
     }
 
     DISALLOW_UPDATE_KEYS = ["parent_entity", "created_user"]
 
-    user = fields.Field(
-        column_name="created_user",
-        attribute="created_user",
-        widget=widgets.ForeignKeyWidget(User, "username"),
-    )
     refer = fields.Field(
         column_name="refer",
         attribute="referral",
