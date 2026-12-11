@@ -869,7 +869,7 @@ def export_entries(self: Task[Any, Any], job: Job) -> None:
         attr_types = {x.name: x.type for x in entity_attrs}
         writer.writerow(["Name"] + attrs)
 
-        def data2str(data: Any | None, attr_type: AttrType) -> str:
+        def data2str(data: Any | None, attr_type: int) -> str:
             if not data:
                 return ""
             if attr_type == AttrType.SELECT and isinstance(data, dict):
@@ -956,9 +956,7 @@ def export_entries_v2(self: Task[Any, Any], job: Job) -> None:
         attr_types = {x.name: x.type for x in entity_attrs}
         writer.writerow(["Name"] + attrs)
 
-        def data2str(
-            data: ExportedEntryAttributeValue | None, attr_type: AttrType
-        ) -> str:
+        def data2str(data: ExportedEntryAttributeValue | None, attr_type: int) -> str:
             if not data:
                 return ""
             if attr_type == AttrType.SELECT and isinstance(data, dict):
