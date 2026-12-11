@@ -883,11 +883,7 @@ def export_entries(self: Task[Any, Any], job: Job) -> None:
         for data in exported_data:
             writer.writerow(
                 [data["name"]]
-                + [
-                    data2str(data["attrs"][x], attr_types[x])
-                    for x in attrs
-                    if x in data["attrs"]
-                ]
+                + [data2str(data["attrs"][x], attr_types[x]) for x in attrs if x in data["attrs"]]
             )
     else:
         output = io.StringIO()
