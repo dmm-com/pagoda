@@ -81,6 +81,8 @@ from role.models import Role
 from trigger.models import TriggerCondition
 from user.models import User
 
+CSV_LINE_SEPARATOR = "\n"
+
 # A single pre-serialization attribute value handed to the YAML exporter: an
 # object/named-object dict, a scalar, or None. Array values are unwrapped one
 # level up (in _get_attr_value) before reaching the primitive helper.
@@ -860,19 +862,32 @@ def export_entries(self: Task[Any, Any], job: Job) -> None:
         # Use LF as the row terminator to match the LF used when joining array
         # values; mixing CRLF terminators with bare-LF cell separators makes
         # editors render the row-terminating CR as a stray ^M control character.
-        writer = csv.writer(output, lineterminator="\n")
+        writer = csv.writer(output, lineterminator=CSV_LINE_SEPARATOR)
 
-        attrs = [x.name for x in entity.attrs.filter(is_active=True)]
+        entity_attrs = list(entity.attrs.filter(is_active=True))
+        attrs = [x.name for x in entity_attrs]
+        attr_types = {x.name: x.type for x in entity_attrs}
         writer.writerow(["Name"] + attrs)
 
-        def data2str(data: Any | None) -> str:
+        def data2str(data: Any | None, attr_type: AttrType) -> str:
             if not data:
                 return ""
+            if attr_type == AttrType.SELECT and isinstance(data, dict):
+                return str(data.get("label", ""))
+            if attr_type == AttrType.MULTI_SELECT and isinstance(data, list):
+                return CSV_LINE_SEPARATOR.join(
+                    str(item.get("label", "")) for item in data if isinstance(item, dict)
+                )
             return str(data)
 
         for data in exported_data:
             writer.writerow(
-                [data["name"]] + [data2str(data["attrs"][x]) for x in attrs if x in data["attrs"]]
+                [data["name"]]
+                + [
+                    data2str(data["attrs"][x], attr_types[x])
+                    for x in attrs
+                    if x in data["attrs"]
+                ]
             )
     else:
         output = io.StringIO()
@@ -934,19 +949,34 @@ def export_entries_v2(self: Task[Any, Any], job: Job) -> None:
         # Use LF as the row terminator to match the LF used when joining array
         # values; mixing CRLF terminators with bare-LF cell separators makes
         # editors render the row-terminating CR as a stray ^M control character.
-        writer = csv.writer(output, lineterminator="\n")
+        writer = csv.writer(output, lineterminator=CSV_LINE_SEPARATOR)
 
-        attrs = [x.name for x in entity.attrs.filter(is_active=True).order_by("index")]
+        entity_attrs = list(entity.attrs.filter(is_active=True).order_by("index"))
+        attrs = [x.name for x in entity_attrs]
+        attr_types = {x.name: x.type for x in entity_attrs}
         writer.writerow(["Name"] + attrs)
 
-        def data2str(data: ExportedEntryAttributeValue | None) -> str:
+        def data2str(
+            data: ExportedEntryAttributeValue | None, attr_type: AttrType
+        ) -> str:
             if not data:
                 return ""
+            if attr_type == AttrType.SELECT and isinstance(data, dict):
+                return str(data.get("label", ""))
+            if attr_type == AttrType.MULTI_SELECT and isinstance(data, list):
+                return CSV_LINE_SEPARATOR.join(
+                    str(item.get("label", "")) for item in data if isinstance(item, dict)
+                )
             return str(data)
 
         for data in exported_entity[0].entries:
             writer.writerow(
-                [data.name] + [data2str(x.value) for x in data.attrs if x.name in attrs]
+                [data.name]
+                + [
+                    data2str(x.value, attr_types[x.name])
+                    for x in data.attrs
+                    if x.name in attr_types
+                ]
             )
     else:
         output = io.StringIO()
@@ -975,7 +1005,7 @@ def _csv_export_v2(
     """CSV export for v2. No Entity column; adds sub-attribute columns from join_attrs."""
     output = io.StringIO(newline="")
     # Keep LF row terminators consistent with multiline text values.
-    writer = csv.writer(output, lineterminator="\n")
+    writer = csv.writer(output, lineterminator=CSV_LINE_SEPARATOR)
 
     join_attrs = recv_data.get("join_attrs", [])
     join_attr_columns = [
@@ -1022,20 +1052,22 @@ def _csv_export_v2(
             case AttrType.ARRAY_STRING:
                 from natsort import natsorted
 
-                return "\n".join(natsorted(vval))
+                return CSV_LINE_SEPARATOR.join(natsorted(vval))
             case AttrType.ARRAY_NUMBER:
                 from natsort import natsorted
 
-                return "\n".join(natsorted([str(x) if x is not None else "" for x in vval]))
+                return CSV_LINE_SEPARATOR.join(
+                    natsorted([str(x) if x is not None else "" for x in vval])
+                )
             case AttrType.MULTI_SELECT:
                 from natsort import natsorted
 
                 labels = [str(x.get("label", "")) for x in vval if isinstance(x, dict)]
-                return "\n".join(natsorted(labels))
+                return CSV_LINE_SEPARATOR.join(natsorted(labels))
             case AttrType.ARRAY_OBJECT | AttrType.ARRAY_GROUP | AttrType.ARRAY_ROLE:
                 from natsort import natsorted
 
-                return "\n".join(natsorted([x["name"] for x in vval]))
+                return CSV_LINE_SEPARATOR.join(natsorted([x["name"] for x in vval]))
             case AttrType.ARRAY_NAMED_OBJECT | AttrType.ARRAY_NAMED_OBJECT_BOOLEAN:
                 from natsort import natsorted
 
@@ -1043,7 +1075,7 @@ def _csv_export_v2(
                 for vset in vval:
                     [(k, v)] = vset.items()
                     items.append(f"{k}: {v['name']}" if isinstance(v, dict) else f"{k}: ")
-                return "\n".join(natsorted(items))
+                return CSV_LINE_SEPARATOR.join(natsorted(items))
         return ""
 
     # Keep each joined item's array values together in its CSV cell.
@@ -1061,7 +1093,7 @@ def _csv_export_v2(
             joined = entry_info.joined_attrs.get(column_key)
             if joined is not None:
                 cell_values = map(_format_value, joined["values"])
-                line_data.append("\n".join(filter(None, cell_values)))
+                line_data.append(CSV_LINE_SEPARATOR.join(filter(None, cell_values)))
                 continue
             value = entry_info.attrs.get(column_key)
             line_data.append(_format_value(value) if value else "")
