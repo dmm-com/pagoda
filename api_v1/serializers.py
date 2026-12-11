@@ -109,7 +109,13 @@ class PostEntrySerializer(serializers.Serializer[dict[str, Any]]):
         """This method validate and convert attribute value to be acceptable for AirOne"""
 
         def get_entry(schema: Entity, name: str) -> Entry:
-            return Entry.objects.get(is_active=True, schema=schema, name=name)
+            try:
+                return Entry.objects.get(is_active=True, schema=schema, name=name)
+            except Entry.MultipleObjectsReturned as exc:
+                raise ValidationError(
+                    f'Attribute "{attr.name}" references "{name}", which matches '
+                    f'multiple active entries in model "{schema.name}".'
+                ) from exc
 
         def is_entry(schema: Entity, name: str) -> Any:
             return Entry.objects.filter(is_active=True, schema=schema, name=name)

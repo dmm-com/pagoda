@@ -317,6 +317,44 @@ class APITest(AironeViewTest):
         self.assertEqual(entry.attrs.first().get_latest_value().referral.id, entry_ref.id)
         self.assertTrue(self._test_data["notify_update_entry_is_called"])
 
+    def test_post_entry_rejects_ambiguous_named_reference(self):
+        admin = self.admin_login()
+        ref_entity = self.create_entity(admin, "Racks")
+        entity = self.create_entity(
+            admin,
+            "Devices",
+            attrs=[
+                {"name": "Mounted racks", "type": AttrType.ARRAY_NAMED_OBJECT, "ref": ref_entity}
+            ],
+        )
+        Entry.objects.create(name="RACK-A01", schema=ref_entity, created_user=admin)
+        Entry.objects.create(name="RACK-A01", schema=ref_entity, created_user=admin)
+
+        response = self.client.post(
+            "/api/v1/entry",
+            {
+                "entity": entity.name,
+                "name": "Device-01",
+                "attrs": {"Mounted racks": [{"name": "12", "id": "RACK-A01"}]},
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()["non_field_errors"],
+            [
+                {
+                    "code": "AE-121000",
+                    "message": (
+                        'Attribute "Mounted racks" references "RACK-A01", which matches '
+                        'multiple active entries in model "Racks".'
+                    ),
+                }
+            ],
+        )
+        self.assertFalse(Entry.objects.filter(schema=entity, name="Device-01").exists())
+
     def test_post_entry_with_token(self):
         admin = User.objects.create(username="admin", is_superuser="True")
         Token.objects.create(user=admin)
