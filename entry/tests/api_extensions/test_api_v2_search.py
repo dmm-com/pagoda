@@ -249,6 +249,88 @@ class ViewTest(BaseViewTest):
         self.assertEqual(resp_data[0]["id"], ref_entry1.id)
         self.assertEqual(resp_data[0]["name"], ref_entry1.name)
 
+    def _search_entry_ids(self, query: str, params: str = "") -> list[int]:
+        resp = self.client.get("/entry/api/v2/search/?query=%s%s" % (query, params))
+        self.assertEqual(resp.status_code, 200)
+        return [item["id"] for item in resp.json()]
+
+    def test_serach_entry_hides_entries_of_unreadable_entity(self):
+        entry: Entry = self.add_entry(self.user, "secret-entry", self.entity)
+        attr_matched: Entry = self.add_entry(
+            self.user, "other", self.entity, values={"val": "secret-value"}
+        )
+
+        self.entity.is_public = False
+        self.entity.save()
+        self.assertEqual(self._search_entry_ids("secret"), [])
+
+        # Readable permission on the entity makes its entries searchable again
+        self.role.users.add(self.user)
+        self.entity.readable.roles.add(self.role)
+        self.assertEqual(self._search_entry_ids("secret"), [entry.id, attr_matched.id])
+
+    def test_serach_entry_hides_unreadable_entries(self):
+        entry: Entry = self.add_entry(self.user, "secret-entry", self.entity)
+        visible: Entry = self.add_entry(self.user, "secret-public", self.entity)
+        attr_matched: Entry = self.add_entry(
+            self.user, "other", self.entity, values={"val": "secret-value"}
+        )
+
+        for hidden in [entry, attr_matched]:
+            hidden.is_public = False
+            hidden.save()
+        self.assertEqual(self._search_entry_ids("secret"), [visible.id])
+
+        self.role.users.add(self.user)
+        entry.readable.roles.add(self.role)
+        self.assertEqual(self._search_entry_ids("secret"), [entry.id, visible.id])
+
+    def test_serach_entry_does_not_expose_matched_attribute(self):
+        entry: Entry = self.add_entry(
+            self.user, "other", self.entity, values={"val": "secret-value"}
+        )
+        entity_attr = self.entity.attrs.get(name="val")
+        entity_attr.is_public = False
+        entity_attr.save()
+
+        # The hit carries only the item and its model, never the matched
+        # attribute's name or value.
+        resp = self.client.get("/entry/api/v2/search/?query=secret")
+        self.assertEqual(resp.status_code, 200)
+        resp_data = resp.json()
+        self.assertEqual([item["id"] for item in resp_data], [entry.id])
+        self.assertEqual(set(resp_data[0].keys()), {"id", "name", "schema"})
+        self.assertNotIn("val", json.dumps(resp_data))
+        self.assertNotIn("secret-value", json.dumps(resp_data))
+
+    def test_serach_entry_acl_for_superuser(self):
+        entry: Entry = self.add_entry(self.user, "secret-entry", self.entity)
+        entry.is_public = False
+        entry.save()
+        self.entity.is_public = False
+        self.entity.save()
+
+        self.user.is_superuser = True
+        self.user.save()
+        self.assertEqual(self._search_entry_ids("secret"), [entry.id])
+
+    def test_serach_entry_acl_filters_within_requested_window(self):
+        entries = [self.add_entry(self.user, "secret-%02d" % i, self.entity) for i in range(6)]
+        for entry in entries[1::2]:
+            entry.is_public = False
+            entry.save()
+
+        # Filtering is applied to the window selected by offset/limit, so the
+        # readable entries are neither repeated nor skipped across pages.
+        self.assertEqual(
+            self._search_entry_ids("secret", "&offset=0&limit=3"),
+            [entries[0].id, entries[2].id],
+        )
+        self.assertEqual(
+            self._search_entry_ids("secret", "&offset=3&limit=3"),
+            [entries[4].id],
+        )
+
     def test_entry_after_entity_attr_was_deleted(self):
         entry: Entry = self.add_entry(self.user, "Entry", self.entity)
 
