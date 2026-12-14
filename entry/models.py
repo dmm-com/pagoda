@@ -3,7 +3,7 @@ import re
 import uuid
 from collections.abc import Iterable
 from datetime import date, datetime
-from typing import Any, Optional, Union, cast
+from typing import Any, Optional, Union, assert_never, cast
 
 from django.conf import settings
 from django.db import models, transaction
@@ -558,7 +558,7 @@ class AttributeValue(models.Model):
             except (ValueError, TypeError):
                 raise Exception("value(%s) is not int" % value)
 
-        def _is_validate_attr(t: int, value: Any) -> bool:
+        def _is_validate_attr(t: AttrType, value: Any) -> bool:
             match t:
                 case AttrType.STRING | AttrType.TEXT:
                     return _is_validate_attr_str(value)
@@ -611,7 +611,7 @@ class AttributeValue(models.Model):
                 case AttrType.OBJECT:
                     return _is_validate_attr_object(value)
 
-                case AttrType.NAMED_OBJECT:
+                case AttrType.NAMED_OBJECT | AttrType.NAMED_OBJECT_BOOLEAN:
                     if value:
                         if not isinstance(value, dict):
                             raise Exception("value(%s) is not dict" % value)
@@ -683,6 +683,27 @@ class AttributeValue(models.Model):
                     except (ValueError, TypeError):
                         raise Exception("value(%s) is not ISO8601 format" % value)
 
+                case (
+                    AttrType._ARRAY
+                    | AttrType._NAMED
+                    | AttrType.ARRAY_OBJECT
+                    | AttrType.ARRAY_STRING
+                    | AttrType.ARRAY_NUMBER
+                    | AttrType.ARRAY_NAMED_OBJECT
+                    | AttrType.ARRAY_NAMED_OBJECT_BOOLEAN
+                    | AttrType.ARRAY_GROUP
+                    | AttrType.ARRAY_ROLE
+                    | AttrType.MULTI_SELECT
+                ):
+                    # Array types are unwrapped by the caller before reaching here, and
+                    # the bare flags are not attribute types on their own.
+                    raise Exception("type(%s) is not a scalar attribute type" % t)
+
+                case _:
+                    # A newly added AttrType member fails type checking here until it
+                    # gets explicit validation, instead of silently passing as valid.
+                    assert_never(t)
+
             return True
 
         try:
@@ -693,12 +714,12 @@ class AttributeValue(models.Model):
                     raise Exception("mandatory attrs value is not specified")
                 _is_mandatory = False
                 for val in input_value:
-                    if _is_validate_attr(type & ~AttrType._ARRAY, val):
+                    if _is_validate_attr(AttrType(type & ~AttrType._ARRAY), val):
                         _is_mandatory = True
                 if is_mandatory and not _is_mandatory:
                     raise Exception("mandatory attrs value is not specified")
             else:
-                if not _is_validate_attr(type, input_value):
+                if not _is_validate_attr(AttrType(type), input_value):
                     raise Exception("mandatory attrs value is not specified")
         except ExceedLimitError as e:
             raise (e)

@@ -1216,6 +1216,31 @@ class ViewTest(BaseViewTest):
             self.assertEqual(resp.status_code, 400)
             self.assertEqual(resp.json(), test_value["error_msg"])
 
+    def test_update_entry_with_empty_mandatory_named_object_boolean(self):
+        entry: Entry = self.add_entry(self.user, "entry", self.entity)
+        for attr_type, value in [
+            (AttrType.NAMED_OBJECT_BOOLEAN, {"name": "", "id": None, "boolean": True}),
+            (AttrType.NAMED_OBJECT_BOOLEAN, "hoge"),
+            (AttrType.ARRAY_NAMED_OBJECT_BOOLEAN, []),
+            (AttrType.ARRAY_NAMED_OBJECT_BOOLEAN, [{"name": "", "id": None, "boolean": True}]),
+        ]:
+            with self.subTest(attr_type=attr_type, value=value):
+                entity_attr = EntityAttr.objects.create(
+                    name=f"nob-{attr_type}-{value}",
+                    type=attr_type,
+                    is_mandatory=True,
+                    created_user=self.user,
+                    parent_entity=self.entity,
+                )
+                resp = self.client.put(
+                    "/entry/api/v2/%s/" % entry.id,
+                    json.dumps({"attrs": [{"id": entity_attr.id, "value": value}]}),
+                    "application/json",
+                )
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(resp.json()["non_field_errors"][0]["code"], "AE-121000")
+                entity_attr.delete()
+
     @patch("entry.tasks.edit_entry_v2.delay", Mock(side_effect=tasks.edit_entry_v2))
     @mock.patch("entry.tasks.notify_update_entry.delay")
     def test_update_entry_notify(self, mock_task):

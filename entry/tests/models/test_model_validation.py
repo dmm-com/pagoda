@@ -695,6 +695,76 @@ class ModelValidationTest(BaseModelTest):
             (True, None),
         )
 
+    def test_validate_attr_value_named_object_boolean(self):
+        # (ARRAY_)NAMED_OBJECT_BOOLEAN used to have no validation branch, so any value,
+        # including an empty one for a mandatory attribute, was accepted.
+        for value, is_mandatory, expected in [
+            ({"name": "hoge", "id": self._entry.id, "boolean": True}, True, (True, None)),
+            ({"name": "", "id": self._entry.id, "boolean": False}, True, (True, None)),
+            ({"name": "hoge", "id": None, "boolean": False}, True, (True, None)),
+            ({"name": "", "id": None, "boolean": False}, False, (True, None)),
+            ({}, False, (True, None)),
+            # A checked flag alone is not a value: the row is not stored without a name
+            # or a referral, so it cannot satisfy a mandatory attribute.
+            (
+                {"name": "", "id": None, "boolean": True},
+                True,
+                (False, "mandatory attrs value is not specified"),
+            ),
+            ({}, True, (False, "mandatory attrs value is not specified")),
+            ("hoge", False, (False, "value(hoge) is not dict")),
+            (
+                {"name": "hoge", "boolean": True},
+                False,
+                (False, "value({'name': 'hoge', 'boolean': True}) is not key('name', 'id')"),
+            ),
+            (
+                {"name": "", "id": 9999, "boolean": True},
+                False,
+                (False, "value(9999) is not entry id"),
+            ),
+        ]:
+            with self.subTest(value=value, is_mandatory=is_mandatory):
+                self.assertEqual(
+                    AttributeValue.validate_attr_value(
+                        AttrType.NAMED_OBJECT_BOOLEAN, value, is_mandatory
+                    ),
+                    expected,
+                )
+
+        for value, expected in [
+            ([{"name": "hoge", "id": None, "boolean": True}], (True, None)),
+            (
+                [{"name": "", "id": None, "boolean": False}, {"name": "hoge", "id": None}],
+                (True, None),
+            ),
+            ([], (False, "mandatory attrs value is not specified")),
+            (
+                [{"name": "", "id": None, "boolean": True}],
+                (False, "mandatory attrs value is not specified"),
+            ),
+            (["hoge"], (False, "value(hoge) is not dict")),
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(
+                    AttributeValue.validate_attr_value(
+                        AttrType.ARRAY_NAMED_OBJECT_BOOLEAN, value, True
+                    ),
+                    expected,
+                )
+
+    def test_validate_attr_value_rejects_non_scalar_types(self):
+        # Bare flags and unknown values are not attribute types, so they must not pass
+        # validation silently.
+        self.assertEqual(
+            AttributeValue.validate_attr_value(AttrType._NAMED, "hoge", False),
+            (False, "type(2048) is not a scalar attribute type"),
+        )
+        # 1 << 12 is outside AttrType and has no _ARRAY bit, so it reaches the scalar path.
+        is_valid, msg = AttributeValue.validate_attr_value(1 << 12, "hoge", False)
+        self.assertFalse(is_valid)
+        self.assertIn("4096", msg or "")
+
     def test_check_duplication_entry_at_restoring_one_chain(self):
         """
         Test case confirms to fail to restore EntryA at following case
