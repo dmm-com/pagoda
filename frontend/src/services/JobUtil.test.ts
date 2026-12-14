@@ -151,6 +151,12 @@ describe("JobUtil", () => {
       expect(jobOperationLabel(JobOperations.IMPORT_ENTRY)).toBe("インポート");
     });
 
+    test("should return 'インポート' for IMPORT_GENERAL_V2 operation", () => {
+      expect(jobOperationLabel(JobOperations.IMPORT_GENERAL_V2)).toBe(
+        "インポート",
+      );
+    });
+
     test("should return 'エクスポート' for EXPORT_ENTRY operation", () => {
       expect(jobOperationLabel(JobOperations.EXPORT_ENTRY)).toBe(
         "エクスポート",
