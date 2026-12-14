@@ -38,6 +38,10 @@ export const toEntityFormValues = (entity: EntityDetail): Schema => ({
     isEnabled: webhook.isEnabled ?? false,
     headers: webhook.headers ?? [],
   })),
+  rules: (entity.rules ?? []).map((rule) => ({
+    id: Number(rule.id),
+    name: String(rule.name),
+  })),
   deleteChainExcludeEntities: (entity.deleteChainExcludeEntities ?? []).map(
     (e: { id: number; name: string }) => ({
       id: e.id,

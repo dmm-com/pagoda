@@ -113,6 +113,8 @@ interface Props {
   dragHandleProps?: AttributeDragHandleProps;
   attrId?: number;
   index?: number;
+  // True when the attribute is defined by an applied rule; it cannot be edited here
+  locked?: boolean;
 }
 
 export const AttributeField: FC<Props> = ({
@@ -123,6 +125,7 @@ export const AttributeField: FC<Props> = ({
   dragHandleProps,
   attrId,
   index,
+  locked = false,
 }) => {
   const { t } = useTranslation();
   const attrType = useWatch({
@@ -138,6 +141,8 @@ export const AttributeField: FC<Props> = ({
     control,
     name: `attrs.${index ?? -1}.isWritable`,
   });
+  // Every control below is disabled unless the attribute is writable and not locked
+  const isEditable = Boolean(isWritable) && !locked;
 
   const [openModal, setOpenModal] = useState(false);
   const [openAutoNameConfigModal, setOpenAutoNameConfigModal] = useState(false);
@@ -206,7 +211,7 @@ export const AttributeField: FC<Props> = ({
             <span>
               <IconButton
                 ref={dragHandleProps?.setActivatorNodeRef}
-                disabled={!isWritable || dragHandleProps == null}
+                disabled={!isEditable || dragHandleProps == null}
                 aria-label={t("entity.form.dragReorderAriaLabel", {
                   index: index + 1,
                 })}
@@ -236,7 +241,7 @@ export const AttributeField: FC<Props> = ({
               {...field}
               id="attr-name"
               required
-              disabled={!isWritable}
+              disabled={!isEditable}
               placeholder={t("entity.form.attrNameHeader")}
               error={error != null}
               helperText={error?.message}
@@ -279,6 +284,7 @@ export const AttributeField: FC<Props> = ({
               render={({ field }) => (
                 <Autocomplete
                   {...field}
+                  disabled={!isEditable}
                   options={referralEntities}
                   getOptionLabel={(option: { id: number; name: string }) =>
                     option.name
@@ -297,7 +303,7 @@ export const AttributeField: FC<Props> = ({
                       {...params}
                       variant="outlined"
                       placeholder={t("entity.form.selectEntityPlaceholder")}
-                      disabled={!isWritable}
+                      disabled={!isEditable}
                     />
                   )}
                   onChange={(_e, value: { id: number; name: string }[]) =>
@@ -332,7 +338,7 @@ export const AttributeField: FC<Props> = ({
                   }}
                   size="small"
                   fullWidth
-                  disabled={!isWritable}
+                  disabled={!isEditable}
                   loading={displayAttrLoading}
                   noOptionsText={
                     referralIds.length === 0
@@ -358,7 +364,7 @@ export const AttributeField: FC<Props> = ({
             <ChoicesEditor
               control={control}
               index={index}
-              disabled={!isWritable}
+              disabled={!isEditable}
             />
           )}
         </StyledBox>
@@ -379,7 +385,7 @@ export const AttributeField: FC<Props> = ({
                   value={field.value as number | number[] | null | undefined}
                   referralEntityIds={referralIds}
                   multiple={attrType === AttributeTypes.array_object.type}
-                  disabled={!isWritable || referralIds.length === 0}
+                  disabled={!isEditable || referralIds.length === 0}
                   ariaLabel={t("entity.form.defaultValueAriaLabel", {
                     index: index + 1,
                   })}
@@ -402,7 +408,7 @@ export const AttributeField: FC<Props> = ({
                 <Checkbox
                   checked={Boolean(field.value) ?? false}
                   onChange={(e) => field.onChange(e.target.checked)}
-                  disabled={!isWritable}
+                  disabled={!isEditable}
                   inputProps={{
                     "aria-label": t("entity.form.defaultValueAriaLabel", {
                       index: index + 1,
@@ -422,7 +428,7 @@ export const AttributeField: FC<Props> = ({
                   placeholder={t("entity.form.defaultValueHeader")}
                   size="small"
                   fullWidth
-                  disabled={!isWritable}
+                  disabled={!isEditable}
                 />
               );
             }
@@ -439,7 +445,7 @@ export const AttributeField: FC<Props> = ({
                 }
                 size="small"
                 fullWidth
-                disabled={!isWritable || !isDefaultValueSupported}
+                disabled={!isEditable || !isDefaultValueSupported}
               />
             );
           }}
@@ -453,7 +459,7 @@ export const AttributeField: FC<Props> = ({
             index: index + 1,
           })}
           onClick={() => handleDeleteAttribute(index)}
-          disabled={!isWritable}
+          disabled={!isEditable}
         >
           <DeleteOutlineIcon />
         </IconButton>
@@ -466,6 +472,7 @@ export const AttributeField: FC<Props> = ({
             aria-label={t("entity.form.attrMenuAriaLabel", {
               index: index + 1,
             })}
+            disabled={locked}
             onClick={(e) => {
               setAttrMenuElem(e.currentTarget);
             }}
@@ -482,7 +489,10 @@ export const AttributeField: FC<Props> = ({
             sx={{ width: "100%", maxWidth: 360, bgcolor: "background.paper" }}
           >
             {/* Open modal for setting Attribute description */}
-            <ListItemButton onClick={() => setOpenModal(true)}>
+            <ListItemButton
+              onClick={() => setOpenModal(true)}
+              disabled={!isEditable}
+            >
               <ListItemIcon>
                 <EditNoteIcon />
               </ListItemIcon>
@@ -495,7 +505,7 @@ export const AttributeField: FC<Props> = ({
             {/* Open modal for setting Attribute auto-naming configuration */}
             <ListItemButton
               onClick={() => setOpenAutoNameConfigModal(true)}
-              disabled={!isAutoNameSupported}
+              disabled={!isAutoNameSupported || !isEditable}
             >
               <ListItemIcon>
                 <BadgeIcon />
@@ -510,7 +520,7 @@ export const AttributeField: FC<Props> = ({
             <ListItemButton
               component={Link}
               to={aclPath(attrId ?? 0)}
-              disabled={attrId == null || !isWritable}
+              disabled={attrId == null || !isEditable}
             >
               <ListItemIcon>
                 <GroupIcon />
@@ -538,7 +548,7 @@ export const AttributeField: FC<Props> = ({
                           index: index + 1,
                         }),
                       }}
-                      disabled={!isWritable}
+                      disabled={!isEditable}
                       checked={field.value}
                       onChange={(e) => field.onChange(e.target.checked)}
                     />
@@ -566,7 +576,7 @@ export const AttributeField: FC<Props> = ({
                           index: index + 1,
                         }),
                       }}
-                      disabled={!isWritable}
+                      disabled={!isEditable}
                       checked={field.value}
                       onChange={(e) => field.onChange(e.target.checked)}
                     />

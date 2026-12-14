@@ -10,6 +10,7 @@ import { entryFormMessages } from "./locales/entryForm";
 import { groupMessages } from "./locales/group";
 import { headerMessages } from "./locales/header";
 import { jobMessages } from "./locales/job";
+import { modelRuleMessages } from "./locales/modelRule";
 import { roleMessages } from "./locales/role";
 import { triggerMessages } from "./locales/trigger";
 import { userMessages } from "./locales/user";
@@ -25,6 +26,7 @@ const domainMessages = {
   group: groupMessages,
   header: headerMessages,
   job: jobMessages,
+  modelRule: modelRuleMessages,
   role: roleMessages,
   trigger: triggerMessages,
   user: userMessages,

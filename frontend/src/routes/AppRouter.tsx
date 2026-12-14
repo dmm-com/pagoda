@@ -36,7 +36,10 @@ import {
   iframePath,
   jobsPath,
   listAliasPath,
+  editModelRulePath,
   listCategoryPath,
+  listModelRulePath,
+  newModelRulePath,
   loginPath,
   newCategoryPath,
   newEntityPath,
@@ -89,6 +92,16 @@ const CategoryEditPage = lazy(() =>
 const CategoryListPage = lazy(() =>
   import("pages/CategoryListPage").then((m) => ({
     default: m.CategoryListPage,
+  })),
+);
+const ModelRuleEditPage = lazy(() =>
+  import("pages/ModelRuleEditPage").then((m) => ({
+    default: m.ModelRuleEditPage,
+  })),
+);
+const ModelRuleListPage = lazy(() =>
+  import("pages/ModelRuleListPage").then((m) => ({
+    default: m.ModelRuleListPage,
   })),
 );
 const DashboardPage = lazy(() =>
@@ -264,6 +277,12 @@ export const AppRouter: FC<Props> = ({
             element={<CategoryEditPage />}
           />
           <Route path={listCategoryPath()} element={<CategoryListPage />} />
+          <Route path={newModelRulePath()} element={<ModelRuleEditPage />} />
+          <Route
+            path={editModelRulePath(":ruleId")}
+            element={<ModelRuleEditPage />}
+          />
+          <Route path={listModelRulePath()} element={<ModelRuleListPage />} />
           <Route path={advancedSearchPath()} element={<AdvancedSearchPage />} />
           <Route path={networkPath()} element={<NetworkPage />} />
           <Route
