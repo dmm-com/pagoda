@@ -114,6 +114,24 @@ export const toReportableNonFieldErrors = async (
   return null;
 };
 
+// Collect messages of nested serializer errors, e.g. the errors of the first
+// element of a list field: {"0": {"non_field_errors": [{code, message}]}}
+const collectNestedErrorMessages = (value: unknown): string[] => {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) =>
+      isFieldErrorDetail(item)
+        ? [extractErrorDetail(item)]
+        : collectNestedErrorMessages(item),
+    );
+  }
+  if (isRecord(value)) {
+    return isFieldErrorDetail(value)
+      ? [extractErrorDetail(value)]
+      : Object.values(value).flatMap(collectNestedErrorMessages);
+  }
+  return [];
+};
+
 // Extract error response with predefined data type, then report them appropriately
 export const extractAPIException = async <T extends Record<string, unknown>>(
   error: ResponseError,
@@ -150,11 +168,14 @@ export const extractAPIException = async <T extends Record<string, unknown>>(
     return;
   }
 
+  const nestedMessages: string[] = [];
   Object.entries(jsonError).forEach(([fieldName, value]) => {
     const details = Array.isArray(value)
       ? value.filter(isFieldErrorDetail)
       : [];
-    if (details.length > 0) {
+    if (details.length === 0) {
+      nestedMessages.push(...collectNestedErrorMessages(value));
+    } else {
       const message = details.map((e) => extractErrorDetail(e)).join(", ");
 
       // This convert snake_case to camelCase (e.g. "nw_addr" -> "nwAddr")
@@ -168,6 +189,13 @@ export const extractAPIException = async <T extends Record<string, unknown>>(
       fieldReporter(snakeToCamel(fieldName) as keyof T, message);
     }
   });
+
+  // Nested errors cannot be mapped onto a single form field. Report them as a
+  // non-field error rather than dropping them, which left the user without
+  // any feedback.
+  if (nestedMessages.length > 0) {
+    nonFieldReporter(nestedMessages.join(", "));
+  }
 };
 
 export function toError(response: Response): Error | null {

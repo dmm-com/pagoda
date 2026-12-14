@@ -76,6 +76,33 @@ test("extractAPIException should report field errors in camelCase", async () => 
   expect(fieldReporter).toHaveBeenCalledWith("nwAddr", "invalid");
 });
 
+test("extractAPIException should report nested errors as non-field errors", async () => {
+  const nonFieldReporter = vi.fn();
+  const fieldReporter = vi.fn();
+
+  await extractAPIException<{ name: string; attrs: unknown }>(
+    responseErrorOf({
+      name: [{ code: "AE-121000", message: "invalid name" }],
+      // errors of a ListField child, keyed by index
+      attrs: {
+        "1": {
+          non_field_errors: [{ code: "AE-121000", message: "first" }],
+          type: [{ code: "AE-121000", message: "second" }],
+        },
+      },
+      // errors of a many=True serializer, as a list
+      webhooks: [{}, { url: [{ code: "AE-121000", message: "third" }] }],
+    }),
+    nonFieldReporter,
+    fieldReporter,
+  );
+
+  expect(fieldReporter).toHaveBeenCalledTimes(1);
+  expect(fieldReporter).toHaveBeenCalledWith("name", "invalid name");
+  expect(nonFieldReporter).toHaveBeenCalledTimes(1);
+  expect(nonFieldReporter).toHaveBeenCalledWith("first, second, third");
+});
+
 test("isAironeApiRootError should recognize an error is a root-level(same as ErrorDetail) or not", () => {
   expect(
     isAironeApiRootError({ code: "AE-000000", message: "dummy" }),
