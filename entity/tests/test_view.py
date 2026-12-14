@@ -990,6 +990,8 @@ class ViewTest(AironeViewTest):
         self.assertEqual(sorted(obj.keys()), ["Entity", "EntityAttr"])
         self.assertEqual(len(obj["EntityAttr"]), 3)
         self.assertEqual(len(obj["Entity"]), 2)
+        for row in obj["Entity"] + obj["EntityAttr"]:
+            self.assertNotIn("created_user", row)
 
         self.assertTrue(
             list(
@@ -1020,11 +1022,7 @@ class ViewTest(AironeViewTest):
         self.assertTrue(
             list(
                 filter(
-                    lambda x: (
-                        x["name"] == "entity1"
-                        and x["note"] == "hoge"
-                        and x["created_user"] == "admin"
-                    ),
+                    lambda x: x["name"] == "entity1" and x["note"] == "hoge",
                     obj["Entity"],
                 )
             )

@@ -1771,7 +1771,7 @@ class EntityAttrImportExportSerializer(serializers.ModelSerializer[EntityAttr]):
     name = serializers.CharField(required=False)
     type = serializers.IntegerField(required=False)
     entity = serializers.CharField(required=False)
-    created_user = serializers.CharField(required=False)
+    created_user = serializers.CharField(required=False, write_only=True)
     refer = serializers.CharField(allow_blank=True)
 
     class Meta:
@@ -1780,7 +1780,6 @@ class EntityAttrImportExportSerializer(serializers.ModelSerializer[EntityAttr]):
 
     def to_representation(self, instance: EntityAttr) -> dict[str, Any]:
         return {
-            "created_user": instance.created_user.username,
             "entity": instance.parent_entity.name,
             "id": instance.id,
             "is_mandatory": instance.is_mandatory,
@@ -1796,16 +1795,11 @@ class EntityAttrImportExportSerializer(serializers.ModelSerializer[EntityAttr]):
 class EntityImportExportSerializer(serializers.ModelSerializer[Entity]):
     id = serializers.IntegerField(required=False)
     name = serializers.CharField(required=False)
-    created_user = serializers.CharField(required=False)
+    created_user = serializers.CharField(required=False, write_only=True)
 
     class Meta:
         model = Entity
         fields = ["id", "name", "note", "item_name_pattern", "status", "created_user"]
-
-    def to_representation(self, instance: Entity) -> dict[str, Any]:
-        ret = super().to_representation(instance)
-        ret["created_user"] = instance.created_user.username
-        return ret
 
 
 # The format keeps compatibility with entity.views and dashboard.views

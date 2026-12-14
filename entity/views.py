@@ -358,7 +358,6 @@ def export(request: HttpRequest) -> HttpResponse:
     for entity in entities:
         data["Entity"].append(
             {
-                "created_user": entity.created_user.username,
                 "id": entity.id,
                 "name": entity.name,
                 "note": entity.note,
@@ -370,7 +369,6 @@ def export(request: HttpRequest) -> HttpResponse:
     for attr in attrs:
         data["EntityAttr"].append(
             {
-                "created_user": attr.created_user.username,
                 "entity": attr.parent_entity.name,
                 "id": attr.id,
                 "is_mandatory": attr.is_mandatory,
