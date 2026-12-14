@@ -109,6 +109,7 @@ export const jobOperationLabel = (jobOperation: number | undefined): string => {
     case JobOperations.IMPORT_ENTRY:
     case JobOperations.IMPORT_ENTRY_V2:
     case JobOperations.IMPORT_ROLE_V2:
+    case JobOperations.IMPORT_GENERAL_V2:
       return translate("job.operation.import");
     case JobOperations.EXPORT_ENTRY:
     case JobOperations.EXPORT_CONFIGURATION_V2:
