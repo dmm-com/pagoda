@@ -875,7 +875,10 @@ class AironeApiClient {
       credentials: "same-origin",
     });
     if (!response.ok) {
-      throw new Error(`Role retrieval failed: ${response.status}`);
+      throw new ResponseError(
+        response,
+        `Role retrieval failed: ${response.status}`,
+      );
     }
 
     const data = (await response.json()) as {
