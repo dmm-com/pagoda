@@ -1,9 +1,11 @@
+import os
 from collections import OrderedDict
 from collections.abc import Mapping
 from typing import IO, Any
 
 import yaml
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from pydantic import ValidationError as PydanticValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import APIException, ErrorDetail, ParseError, ValidationError
@@ -232,6 +234,35 @@ class IsSuperuser(BasePermission):
 
     def has_permission(self, request: Request, view: APIView) -> bool:
         return bool(request.user.is_authenticated and request.user.is_superuser)
+
+
+class IsBatchUser(BasePermission):
+    """Allow only active users listed in BATCH_AUTHORIZED_USER_IDS."""
+
+    @staticmethod
+    def is_authorized(user: User | AnonymousUser) -> bool:
+        if not user.is_authenticated or not user.is_active:
+            return False
+
+        authorized_ids: set[int] = set()
+        for value in os.environ.get("BATCH_AUTHORIZED_USER_IDS", "").split(","):
+            value = value.strip()
+            if value.startswith('"') and value.endswith('"'):
+                value = value[1:-1]
+            if not value.isascii() or not value.isdecimal():
+                return False
+            try:
+                user_id = int(value)
+            except ValueError:
+                return False
+            if user_id <= 0:
+                return False
+            authorized_ids.add(user_id)
+
+        return user.pk in authorized_ids
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        return self.is_authorized(request.user)
 
 
 class AironeUserDefault(serializers.CurrentUserDefault):
