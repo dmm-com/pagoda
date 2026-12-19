@@ -1317,6 +1317,10 @@ def delete_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus | tuple[JobStat
     if params.is_bulk and entry.schema.bulk_operations_readonly:
         return JobStatus.ERROR, "Bulk deletion is disabled for this model.", None
 
+    # Re-check at execution time: permissions may have changed while the job was waiting.
+    if not job.user.has_permission(entry, ACLType.Writable):
+        return JobStatus.ERROR, "Deleting this item is not allowed.", None
+
     # register operation History for deleting entry
     job.user.seth_entry_del(entry)
     entry.delete(deleted_user=job.user)
