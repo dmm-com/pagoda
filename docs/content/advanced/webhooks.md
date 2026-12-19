@@ -1,7 +1,25 @@
 # Webhook destinations
 
 Webhook verification and entry notifications use the same outbound transport.
-HTTP and HTTPS endpoints are supported, with the following restrictions:
+HTTP and HTTPS endpoints are supported.
+
+## Default transport
+
+By default, webhooks are sent as in previous releases, so existing endpoints keep
+working: any destination address is allowed, HTTPS certificates are not verified,
+redirects are followed, and environment proxy settings are used.
+
+## Secure transport
+
+Set the following environment variable to enable the secure transport for the
+whole system. It is recommended when users who are not fully trusted can register
+webhooks, because it prevents requests to internal services.
+
+```
+AIRONE_WEBHOOK_SECURE_TRANSPORT=true
+```
+
+The secure transport applies the following restrictions:
 
 - Every address returned by DNS must be a public, globally routable address.
   Private, loopback, link-local, shared, reserved, multicast, and IPv6 transition
@@ -25,6 +43,6 @@ downloading their bodies.
 
 Registration keeps an unreachable or rejected endpoint unverified and records
 the verification error. A delivery failure follows the existing notification
-job error handling. Existing endpoints using internal addresses, self-signed
-certificates, redirects, or custom routing headers must be updated to satisfy
-these restrictions.
+job error handling. Before enabling the secure transport, update existing
+endpoints that use internal addresses, self-signed certificates, redirects, or
+custom routing headers so that they satisfy these restrictions.

@@ -1,4 +1,10 @@
-"""Send webhooks only to public addresses, with verified HTTPS identities."""
+"""Outbound transport for webhook verification and entry notifications.
+
+By default webhooks are delivered as they always have been, for compatibility with
+existing deployments. Setting ``WEBHOOK_SECURE_TRANSPORT`` (environment variable
+``AIRONE_WEBHOOK_SECURE_TRANSPORT``) enables the secure transport, which sends
+webhooks only to public addresses, with verified HTTPS identities.
+"""
 
 import ipaddress
 import re
@@ -9,13 +15,23 @@ from typing import Callable, Mapping, cast
 from urllib.parse import SplitResult, urlsplit
 
 import requests
+import urllib3
+from django.conf import settings
 from requests.exceptions import RequestException
 from requests.models import PreparedRequest
 from requests.utils import DEFAULT_CA_BUNDLE_PATH
 from urllib3 import HTTPConnectionPool, HTTPSConnectionPool
-from urllib3.exceptions import ConnectTimeoutError, HTTPError, NewConnectionError
+from urllib3.exceptions import (
+    ConnectTimeoutError,
+    HTTPError,
+    InsecureRequestWarning,
+    NewConnectionError,
+)
 from urllib3.response import HTTPResponse
 from urllib3.util import Timeout
+
+# The default transport skips TLS verification on purpose; keep logs quiet as before.
+urllib3.disable_warnings(InsecureRequestWarning)
 
 # Never let caller-supplied headers change routing or HTTP message framing.
 _TRANSPORT_HEADERS = {
@@ -50,6 +66,22 @@ class WebhookResponse:
 
 
 def post_webhook(url: str, *, data: str, headers: Mapping[str, str]) -> WebhookResponse:
+    """Send a webhook request with the transport selected by the system settings.
+
+    Failures are raised as ``requests.exceptions.RequestException`` in both modes.
+    """
+    if settings.WEBHOOK_SECURE_TRANSPORT:
+        return _post_webhook_secure(url, data=data, headers=headers)
+    return _post_webhook_legacy(url, data=data, headers=headers)
+
+
+def _post_webhook_legacy(url: str, *, data: str, headers: Mapping[str, str]) -> WebhookResponse:
+    """Keep the historical behavior: any destination, no TLS verification, redirects."""
+    response = requests.post(url, headers=dict(headers), data=data, verify=False)
+    return WebhookResponse(response.status_code, response.reason or "")
+
+
+def _post_webhook_secure(url: str, *, data: str, headers: Mapping[str, str]) -> WebhookResponse:
     """Resolve once and connect to a checked IP, retaining the original Host/SNI.
 
     A fresh direct pool avoids environment proxies, netrc credentials and shared

@@ -415,6 +415,11 @@ class Common(Configuration):  # type: ignore[misc]
         "HELP_ICON": env.bool("AIRONE_HELP_ICON", False),
     }
 
+    # Opt-in secure transport for webhooks (public destinations only, verified HTTPS,
+    # no redirects). Disabled by default to keep existing webhooks working.
+    # See docs/content/advanced/webhooks.md.
+    WEBHOOK_SECURE_TRANSPORT = env.bool("AIRONE_WEBHOOK_SECURE_TRANSPORT", False)
+
     try:
         proc = subprocess.Popen(
             "cd %s && git tag --points-at | grep -v pagoda-core- | head -1" % BASE_DIR,

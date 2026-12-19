@@ -3,7 +3,9 @@ import socket
 import ssl
 from unittest import mock
 
-from django.test import SimpleTestCase
+import requests
+from django.conf import settings
+from django.test import SimpleTestCase, override_settings
 from requests.exceptions import RequestException
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError, ReadTimeoutError, SSLError
 
@@ -17,6 +19,7 @@ def dns_answer(*addresses):
     ]
 
 
+@override_settings(WEBHOOK_SECURE_TRANSPORT=True)
 class WebhookTransportTest(SimpleTestCase):
     def setUp(self):
         self.dns = self.enterContext(mock.patch("airone.lib.webhook.socket.getaddrinfo"))
@@ -225,6 +228,7 @@ class WebhookTransportTest(SimpleTestCase):
         self.assertEqual(self.https.call_args.kwargs["assert_hostname"], "example.com")
 
 
+@override_settings(WEBHOOK_SECURE_TRANSPORT=True)
 class WebhookConnectionTest(SimpleTestCase):
     def test_real_pool_connects_to_numeric_ip_and_preserves_http_host(self):
         for scheme in ("http", "https"):
@@ -256,3 +260,47 @@ class WebhookConnectionTest(SimpleTestCase):
                     self.assertEqual(tls.call_args.kwargs["cert_reqs"], ssl.CERT_REQUIRED)
                 else:
                     tls.assert_not_called()
+
+
+class WebhookTransportDefaultTest(SimpleTestCase):
+    def test_secure_transport_is_opt_in(self):
+        self.assertFalse(settings.WEBHOOK_SECURE_TRANSPORT)
+
+
+@override_settings(WEBHOOK_SECURE_TRANSPORT=False)
+class WebhookLegacyTransportTest(SimpleTestCase):
+    """The default transport keeps the behavior from before the secure transport."""
+
+    def setUp(self):
+        self.post = self.enterContext(mock.patch("airone.lib.webhook.requests.post"))
+        self.post.return_value.status_code = 200
+        self.post.return_value.reason = "OK"
+        self.dns = self.enterContext(mock.patch("airone.lib.webhook.socket.getaddrinfo"))
+        self.https = self.enterContext(mock.patch("airone.lib.webhook.HTTPSConnectionPool"))
+
+    def test_internal_and_self_signed_destinations_are_sent_as_before(self):
+        for url in (
+            "http://169.254.169.254/",
+            "http://10.0.0.1:8080/hook",
+            "https://self-signed.internal.example/",
+        ):
+            with self.subTest(url=url):
+                response = post_webhook(url, data="{}", headers={"Host": "custom"})
+                self.assertTrue(response.ok)
+                self.assertEqual(response.status_code, 200)
+                self.post.assert_called_with(
+                    url, headers={"Host": "custom"}, data="{}", verify=False
+                )
+        self.dns.assert_not_called()
+        self.https.assert_not_called()
+
+    def test_error_responses_and_failures_keep_caller_semantics(self):
+        self.post.return_value.status_code = 500
+        self.post.return_value.reason = "Internal Server Error"
+        response = post_webhook("http://example.com/", data="{}", headers={})
+        self.assertFalse(response.ok)
+        self.assertEqual(response.reason, "Internal Server Error")
+
+        self.post.side_effect = requests.exceptions.SSLError("certificate verify failed")
+        with self.assertRaises(RequestException):
+            post_webhook("https://example.com/", data="{}", headers={})

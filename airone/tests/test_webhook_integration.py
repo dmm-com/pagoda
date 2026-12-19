@@ -2,6 +2,7 @@ import json
 import socket
 from unittest import mock
 
+from django.test import override_settings
 from requests.exceptions import RequestException
 from urllib3.exceptions import ReadTimeoutError, SSLError
 
@@ -19,6 +20,7 @@ from job.models import JobStatus
 from webhook.models import Webhook
 
 
+@override_settings(WEBHOOK_SECURE_TRANSPORT=True)
 class WebhookBoundaryTest(AironeViewTest):
     def setUp(self):
         super().setUp()
@@ -135,3 +137,39 @@ class WebhookBoundaryTest(AironeViewTest):
                 self.assertFalse(webhook.is_verified)
                 self.assertTrue(webhook.verification_error_details)
         self.connect.assert_not_called()
+
+
+@override_settings(WEBHOOK_SECURE_TRANSPORT=False)
+class WebhookDefaultTransportTest(AironeViewTest):
+    def setUp(self):
+        super().setUp()
+        self.user = self.guest_login()
+        self.entity = self.create_entity(self.user, "webhook-default")
+        self.post = self.enterContext(mock.patch("airone.lib.webhook.requests.post"))
+        self.post.return_value.status_code = 200
+        self.post.return_value.reason = "OK"
+
+    def test_internal_destinations_keep_working_by_default(self):
+        response = self.client.post(
+            f"/webhook/api/v1/set/{self.entity.id}",
+            json.dumps(
+                {
+                    "label": "internal",
+                    "webhook_url": "http://10.0.0.1/hook",
+                    "is_enabled": True,
+                    "request_headers": [],
+                }
+            ),
+            "application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        webhook = Webhook.objects.get(id=response.json()["webhook_id"])
+        self.assertTrue(webhook.is_verified)
+
+        entry = Entry.objects.create(
+            name="default-entry", schema=self.entity, created_user=self.user
+        )
+        notify_entry_create(entry, self.user)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(self.post.call_args.args, ("http://10.0.0.1/hook",))
+        self.assertFalse(self.post.call_args.kwargs["verify"])
