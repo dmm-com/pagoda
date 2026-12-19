@@ -1489,3 +1489,91 @@ class ViewTest(BaseViewTest):
         resp = self.client.get("/entry/api/v2/bulk/999999/rollback_check/")
 
         self.assertEqual(resp.status_code, 404)
+
+    def _create_unreadable_value(self):
+        """Return a value of an attribute that the logged-in user cannot read."""
+        secret_entity = self.create_entity(self.user, "secret-entity", attrs=[{"name": "secret"}])
+        secret_entry = self.add_entry(
+            self.user, "secret-item", secret_entity, values={"secret": "top-secret"}
+        )
+        secret_attr = secret_entry.attrs.get(schema__name="secret")
+        secret_attr.is_public = False
+        secret_attr.save()
+        self.assertFalse(self.user.has_permission(secret_attr, ACLType.Readable))
+        return secret_attr.get_latest_value()
+
+    def _forge_change_record(self, job_id: int, value_id: int) -> None:
+        """Point the change record of a job at a value of another attribute."""
+        job = Job.objects.get(id=job_id)
+        changes = json.loads(job.params)["changes"]
+        for change in changes:
+            change["old_attrv_id"] = value_id
+        job.update_params({"changes": changes})
+
+    @patch("entry.tasks.bulk_update_entries.delay", Mock())
+    def test_bulk_update_ignores_client_supplied_change_record(self):
+        self._create_items_for_bulk_rollback(["foo"])
+        secret_value = self._create_unreadable_value()
+        item = Entry.objects.get(name="item-0", schema=self.entity)
+        attr = item.attrs.get(schema__name="val")
+
+        # The worker has not run yet, so only the request could have written "changes".
+        resp = self.client.put(
+            "/entry/api/v2/bulk/",
+            {
+                "value": {"id": attr.schema.id, "value": "updated"},
+                "modelid": self.entity.id,
+                "attrinfo": [],
+                "changes": [
+                    {
+                        "entry_id": item.id,
+                        "attr_id": attr.id,
+                        "new_attrv_id": secret_value.id,
+                        "old_attrv_id": secret_value.id,
+                    }
+                ],
+            },
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 202)
+        job_id = resp.json()["job_id"]
+        self.assertNotIn("changes", json.loads(Job.objects.get(id=job_id).params))
+
+        check = self.client.get("/entry/api/v2/bulk/%d/rollback_check/" % job_id)
+
+        self.assertNotIn("top-secret", check.content.decode())
+
+    @patch("entry.tasks.bulk_update_entries.delay", Mock(side_effect=tasks.bulk_update_entries))
+    def test_rollback_check_hides_value_of_another_attribute(self):
+        self._create_items_for_bulk_rollback(["foo"])
+        secret_value = self._create_unreadable_value()
+        job_id = self._put_bulk_update("updated")
+        self._forge_change_record(job_id, secret_value.id)
+
+        resp = self.client.get("/entry/api/v2/bulk/%d/rollback_check/" % job_id)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("top-secret", resp.content.decode())
+        [item] = resp.json()["items"]
+        self.assertIsNone(item["before"])
+        self.assertEqual(item["after"]["value"], "updated")
+        self.assertFalse(item["rollbackable"])
+
+    @patch("entry.tasks.bulk_update_entries.delay", Mock(side_effect=tasks.bulk_update_entries))
+    @patch(
+        "entry.tasks.rollback_bulk_update_entries.delay",
+        Mock(side_effect=tasks.rollback_bulk_update_entries),
+    )
+    def test_rollback_does_not_copy_value_of_another_attribute(self):
+        self._create_items_for_bulk_rollback(["foo"])
+        secret_value = self._create_unreadable_value()
+        job_id = self._put_bulk_update("updated")
+        self._forge_change_record(job_id, secret_value.id)
+
+        resp = self.client.post("/entry/api/v2/bulk/%d/rollback/" % job_id)
+
+        self.assertEqual(resp.status_code, 202)
+        rollback_job = Job.objects.get(id=resp.json()["job_id"])
+        self.assertEqual(rollback_job.text, "Rollback completed [restored     0 / skipped     1]")
+        item = Entry.objects.get(name="item-0", schema=self.entity)
+        self.assertEqual(item.get_attrv("val").value, "updated")
