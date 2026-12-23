@@ -291,6 +291,56 @@ class EntityAttr(ACLBase):
         return in_use
 
 
+class ModelRule(models.Model):
+    """Reusable template of attributes that can be applied when creating an Entity"""
+
+    name = models.CharField(max_length=100, unique=True)
+    note = models.CharField(max_length=200, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    created_time = models.DateTimeField(auto_now_add=True)
+    updated_time = models.DateTimeField(auto_now=True)
+
+    history = HistoricalRecords(excluded_fields=["updated_time"])
+
+    # HistoricalRecords sets `_history_user` dynamically; declared for type checkers
+    _history_user: Optional["User"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ModelRuleAttribute(models.Model):
+    """An attribute template that belongs to a ModelRule"""
+
+    rule = models.ForeignKey(ModelRule, related_name="attributes", on_delete=models.CASCADE)
+    name = models.CharField(max_length=200)
+    type = models.IntegerField()
+    default_value = models.JSONField(null=True, blank=True, default=None)
+
+    # Position of the attribute in the rule; the order is kept as entered by the user
+    index = models.IntegerField(default=0)
+
+    history = HistoricalRecords()
+
+    _history_user: Optional["User"]
+
+    class Meta:
+        ordering = ["index", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["rule", "name"], name="unique_model_rule_attribute"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Entity(ACLBase):
     STATUS_TOP_LEVEL = 1 << 0
     STATUS_CREATING = 1 << 1
@@ -313,6 +363,11 @@ class Entity(ACLBase):
 
     # The Category that groups Models according to their purpose (which is defined by User)
     categories = models.ManyToManyField(Category, default=[], related_name="models")
+
+    # ModelRules applied to this Entity. Use `entity.rules` to read the applied rules and
+    # `rule.entities` for the reverse lookup. Rule-dependent behaviour should go through
+    # get_active_rules() / get_rule_attributes().
+    rules = models.ManyToManyField(ModelRule, blank=True, default=[], related_name="entities")
 
     # Entities listed here are excluded from the "is referenced by others" check during deletion
     delete_chain_exclude_entities = models.ManyToManyField(
@@ -339,6 +394,17 @@ class Entity(ACLBase):
         if max_entities and Entity.objects.count() >= max_entities:
             raise RuntimeError("The number of entities is over the limit")
         return super().save(*args, **kwargs)
+
+    def get_active_rules(self) -> models.QuerySet[ModelRule]:
+        return self.rules.filter(is_active=True)
+
+    def get_rule_attributes(self) -> models.QuerySet[ModelRuleAttribute]:
+        """Returns attribute templates of all active rules applied to this Entity"""
+        return (
+            ModelRuleAttribute.objects.filter(rule__in=self.get_active_rules())
+            .select_related("rule")
+            .order_by("rule_id", "index", "id")
+        )
 
     @classmethod
     def bulk_readonly_models(cls) -> models.QuerySet["Entity"]:

@@ -77,6 +77,12 @@ export const rolePath = (roleId: number | string) =>
   basePath + `roles/${roleId}`;
 export const rolesPath = () => basePath + "roles";
 
+// model rule
+export const listModelRulePath = () => basePath + "model-rules";
+export const newModelRulePath = () => basePath + "model-rules/new";
+export const editModelRulePath = (ruleId: number | string) =>
+  basePath + `model-rules/${ruleId}/edit`;
+
 // category
 export const newCategoryPath = () => basePath + "categories/new";
 export const listCategoryPath = () => basePath + "categories/list";
