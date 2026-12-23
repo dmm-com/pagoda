@@ -14,6 +14,7 @@ from entity.models import EntityAttr
 from entry import tasks
 from entry.models import Attribute, AttributeValue, Entry
 from entry.tests.api.test_api_v2 import BaseViewTest
+from job.models import Job, JobOperation, JobStatus
 
 
 class ViewTest(BaseViewTest):
@@ -494,6 +495,76 @@ class ViewTest(BaseViewTest):
         [x.refresh_from_db() for x in items]
         self.assertFalse(any(x.is_active for x in items[:3]))
         self.assertTrue(any(x.is_active for x in items[3:]))
+
+    @patch("entry.tasks.delete_entry_v2.delay", Mock(side_effect=tasks.delete_entry_v2))
+    def test_delete_entries_with_all_parameter_skips_items_without_write_permission(self):
+        items = [self.add_entry(self.user, "item-%d" % i, self.entity) for i in range(5)]
+        self.role.users.add(self.user)
+
+        # items[2]: no permission at all
+        items[2].is_public = False
+        items[2].save()
+
+        # items[3]: readable only
+        items[3].is_public = False
+        items[3].save()
+        items[3].readable.roles.add(self.role)
+
+        # items[4]: writable through a role
+        items[4].is_public = False
+        items[4].save()
+        items[4].writable.roles.add(self.role)
+
+        resp = self.client.delete(
+            "/entry/api/v2/bulk_delete/?ids=%s&isAll=true" % items[0].id, None, "application/json"
+        )
+        self.assertEqual(resp.status_code, 204)
+
+        [x.refresh_from_db() for x in items]
+        self.assertFalse(items[0].is_active)
+        self.assertFalse(items[1].is_active)
+        self.assertTrue(items[2].is_active)
+        self.assertTrue(items[3].is_active)
+        self.assertFalse(items[4].is_active)
+
+        # no deletion job is even registered for the items the user cannot write
+        self.assertFalse(
+            Job.objects.filter(
+                operation=JobOperation.DELETE_ENTRY_V2, target__in=[items[2], items[3]]
+            ).exists()
+        )
+
+    @patch("entry.tasks.delete_entry_v2.delay", Mock(side_effect=tasks.delete_entry_v2))
+    def test_delete_entries_with_all_parameter_by_superuser(self):
+        items = [self.add_entry(self.user, "item-%d" % i, self.entity) for i in range(3)]
+        items[2].is_public = False
+        items[2].save()
+
+        self.user.is_superuser = True
+        self.user.save()
+
+        resp = self.client.delete(
+            "/entry/api/v2/bulk_delete/?ids=%s&isAll=true" % items[0].id, None, "application/json"
+        )
+        self.assertEqual(resp.status_code, 204)
+
+        [x.refresh_from_db() for x in items]
+        self.assertFalse(any(x.is_active for x in items))
+
+    def test_delete_entry_job_requires_write_permission_at_execution(self):
+        entry: Entry = self.add_entry(self.user, "entry", self.entity)
+        job = Job.new_delete_entry_v2(self.user, entry, params={"is_bulk": True})
+
+        # the permission is revoked after the job was registered
+        entry.is_public = False
+        entry.save()
+
+        tasks.delete_entry_v2(job.id)
+
+        entry.refresh_from_db()
+        self.assertTrue(entry.is_active)
+        job.refresh_from_db()
+        self.assertEqual(job.status, JobStatus.ERROR)
 
     def test_list_self_histories(self):
         """Test list self histories endpoint - normal case"""
