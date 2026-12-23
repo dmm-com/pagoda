@@ -499,6 +499,30 @@ class ViewTest(AironeViewTest):
         self.assertEqual(User.objects.count(), count)  # user should be updated
         self.assertTrue(user.check_password(params["new_passwd"]))
 
+    def test_edit_passwd_post_by_ldap_user_is_rejected(self):
+        # LDAP accounts are provisioned without a local password. Setting one here
+        # would let ModelBackend authenticate them without the directory.
+        ldap_user = User.objects.create(
+            username="ldap-user", authenticate_type=User.AuthenticateType.AUTH_TYPE_LDAP
+        )
+        self.client.force_login(ldap_user)
+
+        params = {
+            "old_passwd": "anything",
+            "new_passwd": "local-passwd",
+            "chk_passwd": "local-passwd",
+        }
+        resp = self.client.post(
+            reverse("user:do_edit_passwd", args=[ldap_user.id]),
+            json.dumps(params),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(User.objects.get(id=ldap_user.id).password, "")
+
+        self.client.logout()
+        self.assertFalse(self.client.login(username="ldap-user", password="local-passwd"))
+
     def test_edit_passwd_with_guest_login_and_empty_pass(self):
         self._guest_login()
 

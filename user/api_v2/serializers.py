@@ -363,6 +363,11 @@ class UserPasswordSerializer(serializers.Serializer[Any]):
         if int(request.user.id) != int(user.id) and not is_couser:
             raise ValidationError("You don't have permission to access this object")
 
+        # Accounts authenticated externally (like LDAP) must not get a local password,
+        # because ModelBackend would then accept it without the external provider.
+        if user.authenticate_type != User.AuthenticateType.AUTH_TYPE_LOCAL:
+            raise ValidationError("It is not allowed to change password of non-local account")
+
         # When not have a password, don't check old password.
         if user.password:
             # Whether recv_data matches the old password
