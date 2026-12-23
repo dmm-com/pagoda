@@ -47,8 +47,14 @@ class JobAPI(viewsets.ModelViewSet[Job]):
         if job.operation not in Job.CANCELABLE_OPERATIONS:
             return Response("Target job cannot be canceled", status=status.HTTP_400_BAD_REQUEST)
 
-        # update job.status to be canceled
-        job.update(JobStatus.CANCELED)
+        # A worker can finish while the cancellation request waits for its row lock.
+        canceled = (
+            Job.objects.filter(pk=job.pk)
+            .exclude(status=JobStatus.DONE)
+            .update(status=JobStatus.CANCELED, updated_at=timezone.now())
+        )
+        if not canceled:
+            return Response("Target job has already been done", status=status.HTTP_400_BAD_REQUEST)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
