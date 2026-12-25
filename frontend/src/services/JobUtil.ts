@@ -61,6 +61,7 @@ export interface CustomJobOperationType {
   label: string;
   downloadable?: boolean;
   cancelable?: boolean;
+  targetModelLink?: boolean;
 }
 let customJobOperations: CustomJobOperationType[] = [];
 
@@ -79,6 +80,9 @@ export const setCustomJobOperations = (
 ) => {
   customJobOperations = customCondition;
 };
+
+export const hasJobTargetModelLink = (operation: number | undefined): boolean =>
+  getCustomJobOperation(operation)?.targetModelLink === true;
 
 export const jobOperationLabel = (jobOperation: number | undefined): string => {
   // This shows Job label that is declared by customView
