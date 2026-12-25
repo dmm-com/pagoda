@@ -28,6 +28,7 @@ import {
 import { JobOperations, JobStatuses } from "../../services/Constants";
 import { formatDateTime } from "../../services/DateUtil";
 import {
+  hasJobTargetModelLink,
   isCancelableJob,
   isExportJob,
   jobOperationLabel,
@@ -257,7 +258,17 @@ export const JobList: FC<Props> = ({ jobs, showUser }) => {
                         </Typography>
                       );
                     default:
-                      return <Typography />;
+                      return job.target &&
+                        hasJobTargetModelLink(job.operation) ? (
+                        <Typography
+                          component={AironeLink}
+                          to={entityEntriesPath(job.target.id)}
+                        >
+                          {job.target.name}
+                        </Typography>
+                      ) : (
+                        <Typography />
+                      );
                   }
                 })()}
               </TableCell>

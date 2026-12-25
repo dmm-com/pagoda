@@ -1,10 +1,11 @@
 /**
  */
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { TestWrapper } from "../../TestWrapper";
 import i18n from "../../i18n/config";
+import { entityEntriesPath } from "../../routes/Routes";
 import { JobOperations, JobStatuses } from "../../services/Constants";
 import { setCustomJobOperations } from "../../services/JobUtil";
 
@@ -64,6 +65,42 @@ describe("JobList", () => {
       2,
     );
   });
+  test("links to a custom job's target model without changing its label or actions", () => {
+    setCustomJobOperations([
+      {
+        operation: 9001,
+        label: "Member application",
+        cancelable: true,
+        targetModelLink: true,
+      },
+      { operation: 9002, label: "Another custom job" },
+    ]);
+    const jobs = [9001, 9002].map(
+      (operation): JobSerializers => ({
+        id: operation,
+        operation,
+        user: "test-user",
+        text: "",
+        status: JobStatuses.PREPARING,
+        createdAt: new Date(),
+        passedTime: 0,
+        target: {
+          id: 100,
+          name: "GitHub Members",
+          schemaId: null,
+          schemaName: null,
+        },
+      }),
+    );
+    render(<JobList jobs={jobs} />, { wrapper: TestWrapper });
+
+    const model = screen.getByRole("link", { name: "GitHub Members" });
+    expect(model).toHaveAttribute("href", entityEntriesPath(100));
+    const row = within(model.closest("tr")!);
+    expect(row.getByText("Member application")).toBeVisible();
+    expect(row.getByRole("button", { name: "キャンセル" })).toBeVisible();
+  });
+
   test("should show appropriate links", async () => {
     const jobs = Object.values(JobOperations).map(
       (operation, index): JobSerializers => ({
