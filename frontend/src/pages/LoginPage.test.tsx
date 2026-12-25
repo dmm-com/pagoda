@@ -402,6 +402,29 @@ describe("resolveLoginNext", () => {
 });
 
 describe("iframe login", () => {
+  const originalLocation = window.location;
+  const originalRequestStorageAccess = Object.getOwnPropertyDescriptor(
+    document,
+    "requestStorageAccess",
+  );
+
+  afterEach(() => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      writable: true,
+      value: originalLocation,
+    });
+    if (originalRequestStorageAccess) {
+      Object.defineProperty(
+        document,
+        "requestStorageAccess",
+        originalRequestStorageAccess,
+      );
+    } else {
+      Reflect.deleteProperty(document, "requestStorageAccess");
+    }
+  });
+
   test("opens login in a separate tab with a completion destination", () => {
     loginContext.next = "/ui/iframe/?example=1";
     render(<LoginPage />, { wrapper: TestWrapper });
@@ -414,6 +437,79 @@ describe("iframe login", () => {
     expect(
       screen.getByRole("button", { name: "再読み込み" }),
     ).toBeInTheDocument();
+  });
+
+  test("requests storage access only after a click and reloads after grant", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    const requestStorageAccess = vi.fn().mockResolvedValue(undefined);
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        origin: ORIGIN,
+        href: `${ORIGIN}/auth/login/`,
+        pathname: "/auth/login/",
+        search: "",
+        assign,
+      },
+    });
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    expect(requestStorageAccess).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "別タブのログイン状態を使用する",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(requestStorageAccess).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith(`${ORIGIN}/ui/iframe/?example=1`);
+    });
+  });
+
+  test("shows guidance when storage access is rejected", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    const requestStorageAccess = vi
+      .fn()
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "別タブのログイン状態を使用する",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Cookieへのアクセスが許可されませんでした。",
+    );
+    expect(requestStorageAccess).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "再読み込み" })).toBeEnabled();
+  });
+
+  test("shows guidance when the Storage Access API is unavailable", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "別タブのログイン状態を使用する",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "このブラウザではCookieアクセス要求に対応していません。",
+    );
   });
 
   test("shows the normal form in the separate login tab", () => {
