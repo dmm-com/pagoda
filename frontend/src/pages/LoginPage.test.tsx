@@ -407,6 +407,10 @@ describe("iframe login", () => {
     document,
     "requestStorageAccess",
   );
+  const originalHasStorageAccess = Object.getOwnPropertyDescriptor(
+    document,
+    "hasStorageAccess",
+  );
 
   afterEach(() => {
     Object.defineProperty(window, "location", {
@@ -423,6 +427,16 @@ describe("iframe login", () => {
     } else {
       Reflect.deleteProperty(document, "requestStorageAccess");
     }
+    if (originalHasStorageAccess) {
+      Object.defineProperty(
+        document,
+        "hasStorageAccess",
+        originalHasStorageAccess,
+      );
+    } else {
+      Reflect.deleteProperty(document, "hasStorageAccess");
+    }
+    sessionStorage.clear();
   });
 
   test("opens login in a separate tab with a completion destination", () => {
@@ -470,6 +484,126 @@ describe("iframe login", () => {
       expect(requestStorageAccess).toHaveBeenCalledTimes(1);
       expect(assign).toHaveBeenCalledWith(`${ORIGIN}/ui/iframe/?example=1`);
     });
+  });
+
+  test("reactivates previously granted access on iframe login page load", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    const hasStorageAccess = vi.fn().mockResolvedValue(false);
+    const requestStorageAccess = vi.fn().mockResolvedValue(undefined);
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: ORIGIN, assign },
+    });
+    Object.defineProperty(document, "hasStorageAccess", {
+      configurable: true,
+      value: hasStorageAccess,
+    });
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    await waitFor(() => {
+      expect(hasStorageAccess).toHaveBeenCalledTimes(1);
+      expect(requestStorageAccess).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith(`${ORIGIN}/ui/iframe/?example=1`);
+    });
+    expect(
+      screen.getByRole("button", { name: "ログイン状態を確認しています…" }),
+    ).toBeDisabled();
+  });
+
+  test("does not retry automatic reactivation after it already redirected once", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    const hasStorageAccess = vi.fn().mockResolvedValue(false);
+    const requestStorageAccess = vi.fn().mockResolvedValue(undefined);
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: ORIGIN, assign },
+    });
+    Object.defineProperty(document, "hasStorageAccess", {
+      configurable: true,
+      value: hasStorageAccess,
+    });
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+
+    const firstRender = render(<LoginPage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    firstRender.unmount();
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(hasStorageAccess).toHaveBeenCalledTimes(2));
+    expect(requestStorageAccess).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  test("retries a stored grant after the redirect-loop guard has expired", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    sessionStorage.setItem(
+      "airone.iframeStorageAccessReactivation",
+      String(Date.now() - 31_000),
+    );
+    const hasStorageAccess = vi.fn().mockResolvedValue(false);
+    const requestStorageAccess = vi.fn().mockResolvedValue(undefined);
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: ORIGIN, assign },
+    });
+    Object.defineProperty(document, "hasStorageAccess", {
+      configurable: true,
+      value: hasStorageAccess,
+    });
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    await waitFor(() => {
+      expect(requestStorageAccess).toHaveBeenCalledTimes(1);
+      expect(assign).toHaveBeenCalledWith(`${ORIGIN}/ui/iframe/?example=1`);
+    });
+  });
+
+  test("keeps the login guide when automatic reactivation is rejected", async () => {
+    loginContext.next = "/ui/iframe/?example=1";
+    const hasStorageAccess = vi.fn().mockResolvedValue(false);
+    const requestStorageAccess = vi
+      .fn()
+      .mockRejectedValue(
+        new DOMException("No previously granted access", "NotAllowedError"),
+      );
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: ORIGIN, assign },
+    });
+    Object.defineProperty(document, "hasStorageAccess", {
+      configurable: true,
+      value: hasStorageAccess,
+    });
+    Object.defineProperty(document, "requestStorageAccess", {
+      configurable: true,
+      value: requestStorageAccess,
+    });
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    await waitFor(() => expect(requestStorageAccess).toHaveBeenCalledTimes(1));
+    expect(assign).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("link", { name: "別タブでログイン" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "再読み込み" })).toBeEnabled();
   });
 
   test("shows guidance when storage access is rejected", async () => {
