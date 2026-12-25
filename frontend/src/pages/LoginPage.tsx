@@ -28,11 +28,10 @@ import { aironeApiClient, getCsrfToken } from "../repository/AironeApiClient";
 import { useTranslation } from "hooks/useTranslation";
 import { iframeLoginCompletePath, iframePath, loginPath } from "routes/Routes";
 import { ServerContext } from "services/ServerContext";
+import { STORAGE_ACCESS_REACTIVATION_KEY } from "services/iframeStorageAccess";
 
 // Destination used when the `next` parameter cannot be trusted.
 export const DEFAULT_LOGIN_NEXT = "/ui/";
-const STORAGE_ACCESS_REACTIVATION_KEY =
-  "airone.iframeStorageAccessReactivation";
 const STORAGE_ACCESS_REDIRECT_GUARD_MS = 30_000;
 
 // Resolve the post-login destination safely. The `next` value comes from the
