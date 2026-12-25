@@ -883,6 +883,47 @@ class ViewTest(AironeViewTest):
         )
         self.assertEqual(resp.status_code, 200)
 
+    def test_patch_password_of_ldap_user_is_rejected(self):
+        # LDAP accounts are provisioned without a local password. Setting one here
+        # would let ModelBackend authenticate them without the directory.
+        ldap_user = User.objects.create(
+            username="ldap-user", authenticate_type=User.AuthenticateType.AUTH_TYPE_LDAP
+        )
+        self.client.force_login(ldap_user)
+
+        params = {
+            "old_passwd": "anything",
+            "new_passwd": "local-passwd",
+            "chk_passwd": "local-passwd",
+        }
+        resp = self.client.patch(
+            "/user/api/v2/%d/edit_passwd" % ldap_user.id, json.dumps(params), "application/json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(User.objects.get(id=ldap_user.id).password, "")
+
+        self.client.logout()
+        self.assertFalse(self.client.login(username="ldap-user", password="local-passwd"))
+
+    def test_patch_password_of_ldap_co_user_is_rejected(self):
+        user = self.guest_login()
+        co_user = User.objects.create(
+            username="ldap-co-user",
+            parent_user=user,
+            authenticate_type=User.AuthenticateType.AUTH_TYPE_LDAP,
+        )
+
+        params = {
+            "old_passwd": "anything",
+            "new_passwd": "local-passwd",
+            "chk_passwd": "local-passwd",
+        }
+        resp = self.client.patch(
+            "/user/api/v2/%d/edit_passwd" % co_user.id, json.dumps(params), "application/json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(User.objects.get(id=co_user.id).password, "")
+
     def test_patch_other_user_password_by_guest(self):
         self.guest_login()
 

@@ -1285,7 +1285,10 @@ class EntryBulkUpdateAPI(generics.UpdateAPIView[Any]):
         if target_attr is None:
             return Response("The attribute does not belong to the specified model.", status=400)
 
-        job = Job.new_bulk_edit_entry_v2(user, model, params=request.data)
+        # Store only the keys the request may set. Other job params, such as the change
+        # record that rollback trusts, are written by the task alone.
+        params = {key: value for key, value in request.data.items() if key in serializer.fields}
+        job = Job.new_bulk_edit_entry_v2(user, model, params=params)
         job.run()
 
         return Response({"job_id": job.id}, status=status.HTTP_202_ACCEPTED)
@@ -1372,6 +1375,16 @@ def _render_bulk_rollback_value(attrv: AttributeValue | None) -> dict[str, Any] 
     }
 
 
+def _get_recorded_value(
+    values: dict[int, AttributeValue], value_id: int | None, attr: Attribute
+) -> AttributeValue | None:
+    """Return a recorded value only if it is a top-level value of the given attribute."""
+    value = values.get(value_id) if value_id is not None else None
+    if value is None or value.parent_attr_id != attr.id or value.parent_attrv_id is not None:
+        return None
+    return value
+
+
 class EntryBulkUpdateRollbackCheckAPI(generics.GenericAPIView[Any]):
     """Show what a bulk edit job changed and what the values are now, before rolling back."""
 
@@ -1423,7 +1436,7 @@ class EntryBulkUpdateRollbackCheckAPI(generics.GenericAPIView[Any]):
         for change in changes:
             entry = entries.get(change.entry_id)
             attr = attrs.get(change.attr_id)
-            if entry is None or attr is None:
+            if entry is None or attr is None or attr.parent_entry_id != entry.id:
                 continue
             if not (
                 user.has_permission(entry, ACLType.Readable)
@@ -1431,8 +1444,8 @@ class EntryBulkUpdateRollbackCheckAPI(generics.GenericAPIView[Any]):
             ):
                 continue
 
-            before = values.get(change.old_attrv_id) if change.old_attrv_id is not None else None
-            after = values.get(change.new_attrv_id)
+            before = _get_recorded_value(values, change.old_attrv_id, attr)
+            after = _get_recorded_value(values, change.new_attrv_id, attr)
             current = current_by_attr.get(attr.id)
             items.append(
                 {
@@ -1620,12 +1633,22 @@ class EntryBulkDeleteAPI(generics.DestroyAPIView[Any]):
                 limit=self.internal_limit,
             )
 
-            entries = Entry.objects.filter(
-                id__in=[x.entry["id"] for x in results.ret_values],
-                schema=target_model,
-                is_active=True,
-            ).exclude(id__in=ids)
+            entries = (
+                Entry.objects.filter(
+                    id__in=[x.entry["id"] for x in results.ret_values],
+                    schema=target_model,
+                    is_active=True,
+                )
+                .exclude(id__in=ids)
+                .select_related("schema")
+            )
+            # The search can match items the user cannot write (or even read). Those are
+            # skipped rather than rejected: unlike explicit ids, this set was not chosen
+            # item by item, and the explicitly selected items are already being deleted.
+            acl_reader = ACLReader(user)
             for entry in entries:
+                if not acl_reader.has_permission(entry, ACLType.Writable):
+                    continue
                 another_job: Job = Job.new_delete_entry_v2(user, entry, params={"is_bulk": True})
                 another_job.run()
 

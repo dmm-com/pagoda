@@ -1317,6 +1317,10 @@ def delete_entry_v2(self: Task[Any, Any], job: Job) -> JobStatus | tuple[JobStat
     if params.is_bulk and entry.schema.bulk_operations_readonly:
         return JobStatus.ERROR, "Bulk deletion is disabled for this model.", None
 
+    # Re-check at execution time: permissions may have changed while the job was waiting.
+    if not job.user.has_permission(entry, ACLType.Writable):
+        return JobStatus.ERROR, "Deleting this item is not allowed.", None
+
     # register operation History for deleting entry
     job.user.seth_entry_del(entry)
     entry.delete(deleted_user=job.user)
@@ -1509,7 +1513,10 @@ def rollback_bulk_update_entries(
                 _skip(entry.id, attr.id, "The attribute had no value before the bulk edit job.")
                 continue
 
-            old_attrv = AttributeValue.objects.filter(id=change.old_attrv_id).first()
+            # Restore only a top-level value of this attribute, never one of another attribute.
+            old_attrv = AttributeValue.objects.filter(
+                id=change.old_attrv_id, parent_attr=attr, parent_attrv__isnull=True
+            ).first()
             if old_attrv is None:
                 _skip(entry.id, attr.id, "The previous value no longer exists.")
                 continue
