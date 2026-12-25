@@ -31,6 +31,9 @@ import { ServerContext } from "services/ServerContext";
 
 // Destination used when the `next` parameter cannot be trusted.
 export const DEFAULT_LOGIN_NEXT = "/ui/";
+const STORAGE_ACCESS_REACTIVATION_KEY =
+  "airone.iframeStorageAccessReactivation";
+const STORAGE_ACCESS_REDIRECT_GUARD_MS = 30_000;
 
 // Resolve the post-login destination safely. The `next` value comes from the
 // query string, so it must never be used verbatim: only same-origin http(s)
@@ -63,6 +66,15 @@ export const resolveLoginNext = (
 
 export const LoginPage: FC = () => {
   const serverContext = ServerContext.getInstance();
+  const nextUrl = new URL(
+    resolveLoginNext(serverContext?.loginNext),
+    window.location.origin,
+  );
+  const isIframeDestination =
+    nextUrl.origin === window.location.origin &&
+    (nextUrl.pathname === iframePath().replace(/\/$/, "") ||
+      nextUrl.pathname.startsWith(iframePath())) &&
+    nextUrl.pathname !== iframeLoginCompletePath();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -79,6 +91,79 @@ export const LoginPage: FC = () => {
     "unavailable" | "denied" | null
   >(null);
   const storageAccessRequestInFlight = useRef(false);
+  const storageAccessAutoAttempted = useRef(false);
+
+  const markStorageAccessRedirect = () => {
+    try {
+      sessionStorage.setItem(
+        STORAGE_ACCESS_REACTIVATION_KEY,
+        String(Date.now()),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !isIframeDestination ||
+      storageAccessAutoAttempted.current ||
+      typeof document.hasStorageAccess !== "function" ||
+      typeof document.requestStorageAccess !== "function"
+    ) {
+      return;
+    }
+
+    storageAccessAutoAttempted.current = true;
+
+    const reactivatePreviouslyGrantedAccess = async () => {
+      try {
+        if (await document.hasStorageAccess()) return;
+
+        // A successful reactivation can still lead back here if the session
+        // cookie is unavailable. Consume a recent marker once to prevent a
+        // redirect loop, but let a later page reload retry the stored grant.
+        const redirectStartedAt = Number(
+          sessionStorage.getItem(STORAGE_ACCESS_REACTIVATION_KEY),
+        );
+        if (Number.isFinite(redirectStartedAt) && redirectStartedAt > 0) {
+          sessionStorage.removeItem(STORAGE_ACCESS_REACTIVATION_KEY);
+          if (
+            Date.now() - redirectStartedAt <
+            STORAGE_ACCESS_REDIRECT_GUARD_MS
+          ) {
+            return;
+          }
+        }
+      } catch {
+        return;
+      }
+
+      if (storageAccessRequestInFlight.current) return;
+      storageAccessRequestInFlight.current = true;
+      setStorageAccessPending(true);
+
+      try {
+        // Without a previously granted permission, browsers reject this
+        // non-gesture request without showing a prompt. The existing button
+        // remains available for the user-initiated request.
+        await document.requestStorageAccess();
+        if (markStorageAccessRedirect()) {
+          window.location.assign(nextUrl.href);
+        } else {
+          setStorageAccessError("unavailable");
+          storageAccessRequestInFlight.current = false;
+          setStorageAccessPending(false);
+        }
+      } catch {
+        storageAccessRequestInFlight.current = false;
+        setStorageAccessPending(false);
+      }
+    };
+
+    void reactivatePreviouslyGrantedAccess();
+  }, [isIframeDestination, nextUrl.href]);
 
   // Capture the password reset parameters once on mount. They are kept in
   // state (instead of being derived from the URL) because the token is removed
@@ -177,16 +262,6 @@ export const LoginPage: FC = () => {
       setStorageAccessPending(false);
     }
   };
-
-  const nextUrl = new URL(
-    resolveLoginNext(serverContext?.loginNext),
-    window.location.origin,
-  );
-  const isIframeDestination =
-    nextUrl.origin === window.location.origin &&
-    (nextUrl.pathname === iframePath().replace(/\/$/, "") ||
-      nextUrl.pathname.startsWith(iframePath())) &&
-    nextUrl.pathname !== iframeLoginCompletePath();
 
   if (isIframeDestination) {
     const loginUrl = `${loginPath()}?${new URLSearchParams({
