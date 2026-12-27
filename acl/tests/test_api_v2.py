@@ -871,3 +871,48 @@ class ViewTest(AironeViewTest):
                     result["attrs"]["secret"],
                     {"type": attr_type, "is_readable": False, "value": None},
                 )
+
+    def test_joined_attribute_hidden_by_its_acl_carries_no_value(self):
+        admin = self.admin_login()
+        ref_entity = self.create_entity(
+            admin, "ref_entity", attrs=[{"name": "secret", "type": AttrType.NAMED_OBJECT}]
+        )
+        ref_entry = self.add_entry(
+            admin, "ref", ref_entity, values={"secret": {"name": "S3CRET", "id": None}}
+        )
+        entity = self.create_entity(
+            admin,
+            "entity",
+            attrs=[
+                {"name": "one", "type": AttrType.OBJECT},
+                {"name": "many", "type": AttrType.ARRAY_OBJECT},
+            ],
+        )
+        self.add_entry(admin, "item", entity, values={"one": ref_entry, "many": [ref_entry]})
+
+        resp = self.client.put(
+            "/acl/api/v2/acls/%s" % ref_entry.attrs.get(schema__name="secret").id,
+            json.dumps({"is_public": False, "default_permission": ACLType.Nothing.id}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        self.guest_login()
+        resp = self.client.post(
+            "/entry/api/v2/advanced_search/",
+            json.dumps(
+                {
+                    "entities": [entity.id],
+                    "attrinfo": [{"name": "one"}, {"name": "many"}],
+                    "join_attrs": [
+                        {"name": name, "attrinfo": [{"name": "secret"}]} for name in ("one", "many")
+                    ],
+                }
+            ),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        [result] = resp.json()["values"]
+        hidden = {"type": AttrType.NAMED_OBJECT, "is_readable": False, "value": None}
+        self.assertEqual(result["attrs"]["one.secret"], hidden)
+        self.assertEqual(result["joined_attrs"]["many.secret"], {"values": [hidden]})
