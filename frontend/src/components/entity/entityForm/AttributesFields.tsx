@@ -20,6 +20,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import { styled } from "@mui/material/styles";
@@ -45,6 +46,7 @@ import {
 } from "components/common/RowInsertion";
 import { useTranslation } from "hooks/useTranslation";
 import { AttributeTypes } from "services/Constants";
+import { isRuleLockedAttr } from "services/entity/ruleAttributes";
 
 const HeaderTableRow = styled(TableRow)(({}) => ({
   backgroundColor: "#455A64",
@@ -66,6 +68,12 @@ const highlightedRowSx = {
 
 /** Number of columns in the attribute table. */
 const COLUMN_COUNT = 6;
+
+// Rows whose attributes are defined by an applied rule are read-only
+const lockedRowSx = {
+  backgroundColor: "#ECEFF1",
+  boxShadow: "inset 4px 0 0 #90A4AE",
+};
 
 const ATTRIBUTE_LIST_ID = "entity-attributes";
 
@@ -99,6 +107,8 @@ interface SortableAttributeRowProps {
   setValue: UseFormSetValue<Schema>;
   referralEntities: Entity[];
   handleDeleteAttribute: (index: number) => void;
+  // Attribute name -> names of the applied rules defining it
+  ruleNamesByAttr: Map<string, string[]>;
 }
 
 const SortableAttributeRow: FC<SortableAttributeRowProps> = ({
@@ -109,11 +119,23 @@ const SortableAttributeRow: FC<SortableAttributeRowProps> = ({
   setValue,
   referralEntities,
   handleDeleteAttribute,
+  ruleNamesByAttr,
 }) => {
+  const { t } = useTranslation();
   const isWritable = useWatch({
     control,
     name: `attrs.${index}.isWritable`,
   });
+  const attrId = useWatch({ control, name: `attrs.${index}.id` });
+  const attrName = useWatch({ control, name: `attrs.${index}.name` });
+
+  const lockedRuleNames = isRuleLockedAttr(
+    { id: attrId, name: attrName ?? "" },
+    ruleNamesByAttr,
+  )
+    ? ruleNamesByAttr.get(attrName ?? "")
+    : undefined;
+  const locked = lockedRuleNames !== undefined;
 
   const {
     attributes,
@@ -123,7 +145,7 @@ const SortableAttributeRow: FC<SortableAttributeRowProps> = ({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: field.key, disabled: !isWritable });
+  } = useSortable({ id: field.key, disabled: !isWritable || locked });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -134,29 +156,46 @@ const SortableAttributeRow: FC<SortableAttributeRowProps> = ({
   };
 
   return (
-    <TableRow
-      ref={setNodeRef}
-      style={style}
-      data-list-id={ATTRIBUTE_LIST_ID}
-      data-row-index={index}
-      data-stripe={stripeFor(index)}
-      sx={isHighlighted ? highlightedRowSx : undefined}
+    <Tooltip
+      title={
+        locked
+          ? t("entity.form.ruleLockedTooltip", {
+              rules: lockedRuleNames.join(", "),
+            })
+          : ""
+      }
+      disableHoverListener={!locked}
+      followCursor
     >
-      <AttributeField
-        referralEntities={referralEntities}
-        handleDeleteAttribute={handleDeleteAttribute}
-        control={control}
-        setValue={setValue}
-        attrId={field.id}
-        index={index}
-        dragHandleProps={{
-          setActivatorNodeRef,
-          attributes,
-          listeners,
-          isDragging,
+      <TableRow
+        ref={setNodeRef}
+        style={style}
+        data-list-id={ATTRIBUTE_LIST_ID}
+        data-row-index={index}
+        data-stripe={stripeFor(index)}
+        data-locked={locked ? "true" : undefined}
+        sx={{
+          ...(isHighlighted ? highlightedRowSx : {}),
+          ...(locked ? lockedRowSx : {}),
         }}
-      />
-    </TableRow>
+      >
+        <AttributeField
+          referralEntities={referralEntities}
+          handleDeleteAttribute={handleDeleteAttribute}
+          control={control}
+          setValue={setValue}
+          attrId={field.id}
+          index={index}
+          locked={locked}
+          dragHandleProps={{
+            setActivatorNodeRef,
+            attributes,
+            listeners,
+            isDragging,
+          }}
+        />
+      </TableRow>
+    </Tooltip>
   );
 };
 
@@ -164,12 +203,14 @@ interface Props {
   control: Control<Schema>;
   setValue: UseFormSetValue<Schema>;
   referralEntities: Entity[];
+  ruleNamesByAttr?: Map<string, string[]>;
 }
 
 export const AttributesFields: FC<Props> = ({
   control,
   setValue,
   referralEntities,
+  ruleNamesByAttr,
 }) => {
   const { t } = useTranslation();
   const { fields, insert, remove, move } = useFieldArray({
@@ -294,6 +335,7 @@ export const AttributesFields: FC<Props> = ({
                     handleDeleteAttribute={handleDeleteAttribute}
                     control={control}
                     setValue={setValue}
+                    ruleNamesByAttr={ruleNamesByAttr ?? new Map()}
                   />
                 </Fragment>
               ))}

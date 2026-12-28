@@ -118,6 +118,8 @@ models/IsolationParentCreateUpdate.ts
 models/ItemRollback.ts
 models/JobSerializers.ts
 models/JobTarget.ts
+models/ModelRule.ts
+models/ModelRuleAttribute.ts
 models/PaginatedCategoryListList.ts
 models/PaginatedEntityHistoryList.ts
 models/PaginatedEntityListList.ts
@@ -127,11 +129,13 @@ models/PaginatedEntryHistoryAttributeValueList.ts
 models/PaginatedEntrySelfHistoryList.ts
 models/PaginatedGroupList.ts
 models/PaginatedJobSerializersList.ts
+models/PaginatedModelRuleList.ts
 models/PaginatedTriggerParentList.ts
 models/PaginatedUserListList.ts
 models/PasswordReset.ts
 models/PasswordResetConfirm.ts
 models/PatchedEntryBulkUpdate.ts
+models/PatchedModelRule.ts
 models/PatchedUserAuth.ts
 models/PatchedUserPassword.ts
 models/PatchedUserPasswordBySuperuser.ts

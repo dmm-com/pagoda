@@ -7,6 +7,7 @@ export const entityMessages = defineMessages({
     "entity.list.searchPlaceholder": "モデルを絞り込む",
     "entity.list.createButton": "新規モデルを作成",
     "entity.list.actionsTooltip": "モデルの操作",
+    "entity.modelRuleBreach": "このモデルは制約に違反しています",
 
     // Entity difference
     "entity.difference.attr": "属性",
@@ -89,6 +90,11 @@ export const entityMessages = defineMessages({
     "entity.form.aclMenuTitle": "ACL設定",
     "entity.form.aclMenuSubtitle": "属性の権限を設定",
     "entity.form.mandatoryMenuTitle": "必須設定",
+    "entity.form.modelRules": "適用するモデルの制約(複数可)",
+    "entity.form.modelRulesHint":
+      "選択したルールの属性は保存時に追加されます。ルールを外しても追加済みの属性は残り、編集できるようになります",
+    "entity.form.ruleLockedTooltip":
+      "ルール「{{rules}}」の適用を受けているため編集できません",
     "entity.form.mandatoryMenuSubtitle": "属性値の設定を必須化",
     "entity.form.deleteInChainMenuTitle": "関連削除",
     "entity.form.deleteInChainMenuSubtitle": "参照アイテムの削除に連動",
@@ -192,6 +198,7 @@ export const entityMessages = defineMessages({
     "entity.list.searchPlaceholder": "Filter entities",
     "entity.list.createButton": "Create entity",
     "entity.list.actionsTooltip": "Entity actions",
+    "entity.modelRuleBreach": "This entity violates a model constraint",
 
     // Entity difference
     "entity.difference.attr": "Attribute",
@@ -277,6 +284,11 @@ export const entityMessages = defineMessages({
     "entity.form.aclMenuTitle": "ACL settings",
     "entity.form.aclMenuSubtitle": "Set permissions for the attribute",
     "entity.form.mandatoryMenuTitle": "Required",
+    "entity.form.modelRules": "Model rules to apply (multiple allowed)",
+    "entity.form.modelRulesHint":
+      "Attributes from the selected rules are added on save. Attributes already added stay when a rule is removed and become editable",
+    "entity.form.ruleLockedTooltip":
+      'Read-only because it is defined by the rule "{{rules}}"',
     "entity.form.mandatoryMenuSubtitle": "Require a value for this attribute",
     "entity.form.deleteInChainMenuTitle": "Cascade delete",
     "entity.form.deleteInChainMenuSubtitle":

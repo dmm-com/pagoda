@@ -140,6 +140,12 @@ export interface EntityDetail {
    * @memberof EntityDetail
    */
   readonly deleteChainExcludeEntities: Array<EntityDetailDeleteChainExcludeEntitiesInner>;
+  /**
+   *
+   * @type {Array<{ [key: string]: any; }>}
+   * @memberof EntityDetail
+   */
+  readonly rules: Array<{ [key: string]: any }>;
 }
 
 /**
@@ -200,6 +206,7 @@ export function instanceOfEntityDetail(value: object): value is EntityDetail {
         undefined)
   )
     return false;
+  if (!("rules" in value) || value["rules"] === undefined) return false;
   return true;
 }
 
@@ -236,6 +243,7 @@ export function EntityDetailFromJSONTyped(
     deleteChainExcludeEntities: (
       json["delete_chain_exclude_entities"] as Array<any>
     ).map(EntityDetailDeleteChainExcludeEntitiesInnerFromJSON),
+    rules: json["rules"],
   };
 }
 
@@ -254,6 +262,7 @@ export function EntityDetailToJSONTyped(
     | "hasOngoingChanges"
     | "permission"
     | "deleteChainExcludeEntities"
+    | "rules"
   > | null,
   ignoreDiscriminator: boolean = false,
 ): any {

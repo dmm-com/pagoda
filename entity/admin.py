@@ -7,10 +7,12 @@ from airone.lib import custom_view
 from airone.lib.resources import AironeModelResource
 from user.models import User
 
-from .models import Entity, EntityAttr
+from .models import Entity, EntityAttr, ModelRule, ModelRuleAttribute
 
 admin.site.register(EntityAttr)
 admin.site.register(Entity)
+admin.site.register(ModelRule)
+admin.site.register(ModelRuleAttribute)
 
 
 def check_entity_row(row: dict[str, Any]) -> None:

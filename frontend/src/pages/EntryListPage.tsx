@@ -7,6 +7,7 @@ import { Loading } from "components/common/Loading";
 import { PageHeader } from "components/common/PageHeader";
 import { EntityBreadcrumbs } from "components/entity/EntityBreadcrumbs";
 import { EntityControlMenu } from "components/entity/EntityControlMenu";
+import { ModelRuleBreachNotice } from "components/entity/ModelRuleBreachNotice";
 import { EntryList } from "components/entry/EntryList";
 import { useIdParams } from "hooks/useIdParams";
 import { usePageTitle } from "hooks/usePageTitle";
@@ -15,6 +16,7 @@ import { useTranslation } from "hooks/useTranslation";
 import { aironeApiClient } from "repository/AironeApiClient";
 import { TITLE_TEMPLATES } from "services";
 import { canEdit } from "services/ACLUtil";
+import { EntityStatus } from "services/Constants";
 
 interface Props {
   canCreateEntry?: boolean;
@@ -48,6 +50,11 @@ const EntryListContent: FC<Props> = ({ canCreateEntry = true }) => {
         targetId={entity.id}
         targetKind="model"
         hasOngoingProcess={entity.hasOngoingChanges}
+        notice={
+          ((entity.status ?? 0) & EntityStatus.BREACH_OF_MODELRULE) !== 0 ? (
+            <ModelRuleBreachNotice />
+          ) : undefined
+        }
       >
         <Box width="50px">
           <IconButton

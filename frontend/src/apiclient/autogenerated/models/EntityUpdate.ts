@@ -109,6 +109,12 @@ export interface EntityUpdate {
    * @memberof EntityUpdate
    */
   deleteChainExcludeEntities?: Array<number>;
+  /**
+   *
+   * @type {Array<number>}
+   * @memberof EntityUpdate
+   */
+  rules?: Array<number>;
 }
 
 /**
@@ -172,6 +178,7 @@ export function EntityUpdateFromJSONTyped(
       json["delete_chain_exclude_entities"] == null
         ? undefined
         : json["delete_chain_exclude_entities"],
+    rules: json["rules"] == null ? undefined : json["rules"],
   };
 }
 
@@ -209,5 +216,6 @@ export function EntityUpdateToJSONTyped(
             IsolationParentCreateUpdateToJSON,
           ),
     delete_chain_exclude_entities: value["deleteChainExcludeEntities"],
+    rules: value["rules"],
   };
 }

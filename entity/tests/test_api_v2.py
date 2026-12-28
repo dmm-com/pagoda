@@ -125,6 +125,7 @@ class ViewTest(AironeViewTest):
                 "has_ongoing_changes": False,
                 "permission": ACLType.Full.value,
                 "delete_chain_exclude_entities": [],
+                "rules": [],
             },
         )
 

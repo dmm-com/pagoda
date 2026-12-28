@@ -8,6 +8,7 @@ import { entryFormMessages } from "./entryForm";
 import { groupMessages } from "./group";
 import { headerMessages } from "./header";
 import { jobMessages } from "./job";
+import { modelRuleMessages } from "./modelRule";
 import { roleMessages } from "./role";
 import { triggerMessages } from "./trigger";
 import { userMessages } from "./user";
@@ -25,6 +26,7 @@ export const ja = {
   ...roleMessages.ja,
   ...aclMessages.ja,
   ...categoryMessages.ja,
+  ...modelRuleMessages.ja,
   ...triggerMessages.ja,
 };
 
@@ -43,5 +45,6 @@ export const en: Record<TranslationKey, string> = {
   ...roleMessages.en,
   ...aclMessages.en,
   ...categoryMessages.en,
+  ...modelRuleMessages.en,
   ...triggerMessages.en,
 };

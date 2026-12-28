@@ -59,6 +59,11 @@ import {
   JobSerializersToJSON,
 } from "../models/JobSerializers";
 import {
+  type ModelRule,
+  ModelRuleFromJSON,
+  ModelRuleToJSON,
+} from "../models/ModelRule";
+import {
   type PaginatedEntityHistoryList,
   PaginatedEntityHistoryListFromJSON,
   PaginatedEntityHistoryListToJSON,
@@ -73,6 +78,16 @@ import {
   PaginatedEntryBaseListFromJSON,
   PaginatedEntryBaseListToJSON,
 } from "../models/PaginatedEntryBaseList";
+import {
+  type PaginatedModelRuleList,
+  PaginatedModelRuleListFromJSON,
+  PaginatedModelRuleListToJSON,
+} from "../models/PaginatedModelRuleList";
+import {
+  type PatchedModelRule,
+  PatchedModelRuleFromJSON,
+  PatchedModelRuleToJSON,
+} from "../models/PatchedModelRule";
 
 export interface EntityApiV2AttrsListRequest {
   entityIds?: string;
@@ -140,6 +155,33 @@ export interface EntityApiV2ListRequest {
 export interface EntityApiV2RetrieveRequest {
   id: number;
   isToplevel?: boolean;
+}
+
+export interface EntityApiV2RulesCreateRequest {
+  modelRule: Omit<ModelRule, "id" | "isActive">;
+}
+
+export interface EntityApiV2RulesDestroyRequest {
+  id: number;
+}
+
+export interface EntityApiV2RulesListRequest {
+  limit?: number;
+  offset?: number;
+}
+
+export interface EntityApiV2RulesPartialUpdateRequest {
+  id: number;
+  patchedModelRule?: Omit<PatchedModelRule, "id" | "isActive">;
+}
+
+export interface EntityApiV2RulesRetrieveRequest {
+  id: number;
+}
+
+export interface EntityApiV2RulesUpdateRequest {
+  id: number;
+  modelRule: Omit<ModelRule, "id" | "isActive">;
 }
 
 export interface EntityApiV2UpdateRequest {
@@ -1037,6 +1079,393 @@ export class EntityApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<EntityDetail> {
     const response = await this.entityApiV2RetrieveRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesCreate without sending the request
+   */
+  async entityApiV2RulesCreateRequestOpts(
+    requestParameters: EntityApiV2RulesCreateRequest,
+  ): Promise<runtime.RequestOpts> {
+    if (requestParameters["modelRule"] == null) {
+      throw new runtime.RequiredError(
+        "modelRule",
+        'Required parameter "modelRule" was null or undefined when calling entityApiV2RulesCreate().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters["Content-Type"] = "application/json";
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/`;
+
+    return {
+      path: urlPath,
+      method: "POST",
+      headers: headerParameters,
+      query: queryParameters,
+      body: ModelRuleToJSON(requestParameters["modelRule"]),
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesCreateRaw(
+    requestParameters: EntityApiV2RulesCreateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ModelRule>> {
+    const requestOptions =
+      await this.entityApiV2RulesCreateRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ModelRuleFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   */
+  async entityApiV2RulesCreate(
+    requestParameters: EntityApiV2RulesCreateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ModelRule> {
+    const response = await this.entityApiV2RulesCreateRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesDestroy without sending the request
+   */
+  async entityApiV2RulesDestroyRequestOpts(
+    requestParameters: EntityApiV2RulesDestroyRequest,
+  ): Promise<runtime.RequestOpts> {
+    if (requestParameters["id"] == null) {
+      throw new runtime.RequiredError(
+        "id",
+        'Required parameter "id" was null or undefined when calling entityApiV2RulesDestroy().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/{id}/`;
+    urlPath = urlPath.replace(
+      "{id}",
+      encodeURIComponent(String(requestParameters["id"])),
+    );
+
+    return {
+      path: urlPath,
+      method: "DELETE",
+      headers: headerParameters,
+      query: queryParameters,
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesDestroyRaw(
+    requestParameters: EntityApiV2RulesDestroyRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<void>> {
+    const requestOptions =
+      await this.entityApiV2RulesDestroyRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.VoidApiResponse(response);
+  }
+
+  /**
+   */
+  async entityApiV2RulesDestroy(
+    requestParameters: EntityApiV2RulesDestroyRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<void> {
+    await this.entityApiV2RulesDestroyRaw(requestParameters, initOverrides);
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesList without sending the request
+   */
+  async entityApiV2RulesListRequestOpts(
+    requestParameters: EntityApiV2RulesListRequest,
+  ): Promise<runtime.RequestOpts> {
+    const queryParameters: any = {};
+
+    if (requestParameters["limit"] != null) {
+      queryParameters["limit"] = requestParameters["limit"];
+    }
+
+    if (requestParameters["offset"] != null) {
+      queryParameters["offset"] = requestParameters["offset"];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/`;
+
+    return {
+      path: urlPath,
+      method: "GET",
+      headers: headerParameters,
+      query: queryParameters,
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesListRaw(
+    requestParameters: EntityApiV2RulesListRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<PaginatedModelRuleList>> {
+    const requestOptions =
+      await this.entityApiV2RulesListRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      PaginatedModelRuleListFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   */
+  async entityApiV2RulesList(
+    requestParameters: EntityApiV2RulesListRequest = {},
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<PaginatedModelRuleList> {
+    const response = await this.entityApiV2RulesListRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesPartialUpdate without sending the request
+   */
+  async entityApiV2RulesPartialUpdateRequestOpts(
+    requestParameters: EntityApiV2RulesPartialUpdateRequest,
+  ): Promise<runtime.RequestOpts> {
+    if (requestParameters["id"] == null) {
+      throw new runtime.RequiredError(
+        "id",
+        'Required parameter "id" was null or undefined when calling entityApiV2RulesPartialUpdate().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters["Content-Type"] = "application/json";
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/{id}/`;
+    urlPath = urlPath.replace(
+      "{id}",
+      encodeURIComponent(String(requestParameters["id"])),
+    );
+
+    return {
+      path: urlPath,
+      method: "PATCH",
+      headers: headerParameters,
+      query: queryParameters,
+      body: PatchedModelRuleToJSON(requestParameters["patchedModelRule"]),
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesPartialUpdateRaw(
+    requestParameters: EntityApiV2RulesPartialUpdateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ModelRule>> {
+    const requestOptions =
+      await this.entityApiV2RulesPartialUpdateRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ModelRuleFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   */
+  async entityApiV2RulesPartialUpdate(
+    requestParameters: EntityApiV2RulesPartialUpdateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ModelRule> {
+    const response = await this.entityApiV2RulesPartialUpdateRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesRetrieve without sending the request
+   */
+  async entityApiV2RulesRetrieveRequestOpts(
+    requestParameters: EntityApiV2RulesRetrieveRequest,
+  ): Promise<runtime.RequestOpts> {
+    if (requestParameters["id"] == null) {
+      throw new runtime.RequiredError(
+        "id",
+        'Required parameter "id" was null or undefined when calling entityApiV2RulesRetrieve().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/{id}/`;
+    urlPath = urlPath.replace(
+      "{id}",
+      encodeURIComponent(String(requestParameters["id"])),
+    );
+
+    return {
+      path: urlPath,
+      method: "GET",
+      headers: headerParameters,
+      query: queryParameters,
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesRetrieveRaw(
+    requestParameters: EntityApiV2RulesRetrieveRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ModelRule>> {
+    const requestOptions =
+      await this.entityApiV2RulesRetrieveRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ModelRuleFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   */
+  async entityApiV2RulesRetrieve(
+    requestParameters: EntityApiV2RulesRetrieveRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ModelRule> {
+    const response = await this.entityApiV2RulesRetrieveRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates request options for entityApiV2RulesUpdate without sending the request
+   */
+  async entityApiV2RulesUpdateRequestOpts(
+    requestParameters: EntityApiV2RulesUpdateRequest,
+  ): Promise<runtime.RequestOpts> {
+    if (requestParameters["id"] == null) {
+      throw new runtime.RequiredError(
+        "id",
+        'Required parameter "id" was null or undefined when calling entityApiV2RulesUpdate().',
+      );
+    }
+
+    if (requestParameters["modelRule"] == null) {
+      throw new runtime.RequiredError(
+        "modelRule",
+        'Required parameter "modelRule" was null or undefined when calling entityApiV2RulesUpdate().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters["Content-Type"] = "application/json";
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["Authorization"] =
+        await this.configuration.apiKey("Authorization"); // tokenAuth authentication
+    }
+
+    let urlPath = `/entity/api/v2/rules/{id}/`;
+    urlPath = urlPath.replace(
+      "{id}",
+      encodeURIComponent(String(requestParameters["id"])),
+    );
+
+    return {
+      path: urlPath,
+      method: "PUT",
+      headers: headerParameters,
+      query: queryParameters,
+      body: ModelRuleToJSON(requestParameters["modelRule"]),
+    };
+  }
+
+  /**
+   */
+  async entityApiV2RulesUpdateRaw(
+    requestParameters: EntityApiV2RulesUpdateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ModelRule>> {
+    const requestOptions =
+      await this.entityApiV2RulesUpdateRequestOpts(requestParameters);
+    const response = await this.request(requestOptions, initOverrides);
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ModelRuleFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   */
+  async entityApiV2RulesUpdate(
+    requestParameters: EntityApiV2RulesUpdateRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ModelRule> {
+    const response = await this.entityApiV2RulesUpdateRaw(
       requestParameters,
       initOverrides,
     );

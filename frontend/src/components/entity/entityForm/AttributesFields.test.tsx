@@ -55,7 +55,10 @@ describe("AttributesFields", () => {
     attrs: [],
   };
 
-  const renderFields = (values: Schema = defaultValues) => {
+  const renderFields = (
+    values: Schema = defaultValues,
+    ruleNamesByAttr: Map<string, string[]> = new Map(),
+  ) => {
     const {
       result: {
         current: { control, getValues, setValue },
@@ -73,6 +76,7 @@ describe("AttributesFields", () => {
         control={control}
         setValue={setValue}
         referralEntities={[]}
+        ruleNamesByAttr={ruleNamesByAttr}
       />,
       { wrapper: TestWrapper },
     );
@@ -152,6 +156,83 @@ describe("AttributesFields", () => {
     });
 
     expect(screen.getByRole("button", { name: /自動命名/ })).not.toBeDisabled();
+  });
+
+  describe("attributes defined by an applied rule", () => {
+    const savedAttr = {
+      id: 7,
+      name: "title",
+      type: AttributeTypes.string.type,
+      isMandatory: false,
+      isDeleteInChain: false,
+      isSummarized: false,
+      isWritable: true,
+      referral: [],
+      note: "",
+      nameOrder: "0",
+      namePrefix: "",
+      namePostfix: "",
+      displayAttr: "",
+    };
+
+    test("locks the row, disables its controls and marks it", () => {
+      renderFields(
+        { ...defaultValues, attrs: [savedAttr] },
+        new Map([["title", ["RuleA"]]]),
+      );
+
+      expect(screen.getByPlaceholderText("属性名")).toBeDisabled();
+      expect(screen.getAllByTestId("attr-drag-handle")[0]).toBeDisabled();
+      expect(
+        screen.getAllByTestId("DeleteOutlineIcon")[0].closest("button"),
+      ).toBeDisabled();
+      expect(document.querySelector('[data-locked="true"]')).not.toBeNull();
+    });
+
+    test("shows the rule names on hover", async () => {
+      renderFields(
+        { ...defaultValues, attrs: [savedAttr] },
+        new Map([["title", ["RuleA", "RuleB"]]]),
+      );
+
+      fireEvent.mouseOver(screen.getByPlaceholderText("属性名"));
+
+      expect(await screen.findByText(/RuleA, RuleB/)).toBeInTheDocument();
+    });
+
+    test("disables the referral model selector of a locked attribute", () => {
+      renderFields(
+        {
+          ...defaultValues,
+          attrs: [
+            {
+              ...savedAttr,
+              type: AttributeTypes.object.type,
+              referral: [{ id: 1, name: "ref_entity" }],
+            },
+          ],
+        },
+        new Map([["title", ["RuleA"]]]),
+      );
+
+      const inputs = document.querySelectorAll<HTMLInputElement>(
+        'input[aria-autocomplete="list"]',
+      );
+      expect(inputs.length).toBeGreaterThan(0);
+      inputs.forEach((input) => expect(input).toBeDisabled());
+    });
+
+    test("does not lock a new row whose name matches a rule", () => {
+      renderFields(
+        {
+          ...defaultValues,
+          attrs: [{ ...savedAttr, id: undefined }],
+        },
+        new Map([["title", ["RuleA"]]]),
+      );
+
+      expect(screen.getByPlaceholderText("属性名")).not.toBeDisabled();
+    });
   });
 
   test("disables the drag handle for a non-writable attribute", () => {
