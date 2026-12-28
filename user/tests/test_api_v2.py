@@ -1135,6 +1135,68 @@ class ViewTest(AironeViewTest):
         resp = self.client.post("/user/api/v2/%d/token/" % other_user.id)
         self.assertEqual(resp.status_code, 403)
 
+    def test_readonly_parent_cannot_use_token_of_writable_co_user(self):
+        """The co-user can write, so its token would lift the parent's restriction."""
+        parent_user = self.guest_login()
+        writable = self._create_user("writable", parent_user=parent_user)
+        promoted = self._create_user(
+            "promoted", parent_user=parent_user, is_readonly=True, is_superuser=True
+        )
+        parent_user.is_readonly = True
+        parent_user.save(update_fields=["is_readonly"])
+
+        for co_user in [writable, promoted]:
+            with self.subTest(co_user=co_user.username):
+                token = Token.objects.create(user=co_user)
+
+                resp = self.client.post("/user/api/v2/%d/token/" % co_user.id)
+                self.assertEqual(resp.status_code, 403)
+                self.assertEqual(Token.objects.get(user=co_user), token)
+
+                resp = self.client.get("/user/api/v2/%d/" % co_user.id)
+                self.assertEqual(resp.status_code, 200)
+                self.assertIsNone(resp.json()["token"])
+
+                resp = self.client.put(
+                    "/user/api/v2/%d/" % co_user.id,
+                    json.dumps({"email": "attacker@example.com", "token_lifetime": 10**8}),
+                    "application/json",
+                )
+                self.assertEqual(resp.status_code, 403)
+                email, lifetime = co_user.email, co_user.token_lifetime
+                co_user.refresh_from_db()
+                self.assertEqual((co_user.email, co_user.token_lifetime), (email, lifetime))
+
+    def test_readonly_parent_can_use_token_of_readonly_co_user(self):
+        parent_user = self.guest_login()
+        co_user = self._create_user("co_user", parent_user=parent_user, is_readonly=True)
+        parent_user.is_readonly = True
+        parent_user.save(update_fields=["is_readonly"])
+
+        resp = self.client.post("/user/api/v2/%d/token/" % co_user.id)
+        self.assertEqual(resp.status_code, 200)
+        key = resp.json()["key"]
+
+        resp = self.client.get("/user/api/v2/%d/" % co_user.id)
+        self.assertEqual(resp.json()["token"]["value"], key)
+
+        resp = self.client.put(
+            "/user/api/v2/%d/" % co_user.id,
+            json.dumps({"username": co_user.username, "token_lifetime": 3600}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+    def test_readonly_superuser_can_read_token_of_writable_user(self):
+        admin = self.admin_login()
+        admin.is_readonly = True
+        admin.save(update_fields=["is_readonly"])
+        user = self._create_user("user")
+        token = Token.objects.create(user=user)
+
+        resp = self.client.get("/user/api/v2/%d/" % user.id)
+        self.assertEqual(resp.json()["token"]["value"], str(token))
+
     def test_post_change_auth_of_another_user_is_forbidden(self):
         self.guest_login()
         target = self._create_user("target")

@@ -99,6 +99,19 @@ class User(AbstractUser):
     def token(self) -> Token | None:
         return Token.objects.filter(user=self).first()
 
+    def can_use_credentials_of(self, target: "User") -> bool:
+        """Whether this user may read, reissue or extend the credentials of target.
+
+        A parent user may use its co-users' credentials, unless doing so would lift
+        the parent's own read-only restriction (e.g. the co-user was created before
+        the parent became read-only).
+        """
+        if self.is_superuser or self.id == target.id:
+            return True
+        if target.parent_user_id != self.id:
+            return False
+        return not self.is_readonly or (target.is_readonly and not target.is_superuser)
+
     @property
     def can_reset_password(self) -> bool:
         """Whether this account may go through the password reset flow.
