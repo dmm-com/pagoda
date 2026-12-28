@@ -7,6 +7,7 @@ export const entityMessages = defineMessages({
     "entity.list.searchPlaceholder": "モデルを絞り込む",
     "entity.list.createButton": "新規モデルを作成",
     "entity.list.actionsTooltip": "モデルの操作",
+    "entity.modelRuleBreach": "このモデルは制約に違反しています",
 
     // Entity difference
     "entity.difference.attr": "属性",
@@ -197,6 +198,7 @@ export const entityMessages = defineMessages({
     "entity.list.searchPlaceholder": "Filter entities",
     "entity.list.createButton": "Create entity",
     "entity.list.actionsTooltip": "Entity actions",
+    "entity.modelRuleBreach": "This entity violates a model constraint",
 
     // Entity difference
     "entity.difference.attr": "Attribute",

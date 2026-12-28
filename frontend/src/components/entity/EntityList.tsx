@@ -12,7 +12,7 @@ import { SearchBox } from "components/common/SearchBox";
 import { useTranslation } from "hooks/useTranslation";
 import { ServerContext } from "index";
 import { newEntityPath } from "routes/Routes";
-import { EntityListParam } from "services/Constants";
+import { EntityListParam, EntityStatus } from "services/Constants";
 import { normalizeToMatch } from "services/StringUtil";
 
 interface Props {
@@ -68,7 +68,13 @@ export const EntityList: FC<Props> = ({
       <Grid container spacing={2} id="entity_list">
         {entities.results?.map((entity) => (
           <Grid size={4} key={entity.id}>
-            <EntityListCard entity={entity} setToggle={setToggle} />
+            <EntityListCard
+              entity={entity}
+              setToggle={setToggle}
+              isWarning={
+                ((entity.status ?? 0) & EntityStatus.BREACH_OF_MODELRULE) !== 0
+              }
+            />
           </Grid>
         ))}
       </Grid>

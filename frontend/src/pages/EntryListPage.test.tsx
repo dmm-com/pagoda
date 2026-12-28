@@ -12,6 +12,7 @@ import { TestWrapperWithoutRoutes } from "TestWrapper";
 import i18n from "i18n/config";
 import { entityEntriesPath } from "routes/Routes";
 import { ACLType } from "services/ACLUtil";
+import { EntityStatus } from "services/Constants";
 
 const server = setupServer(
   // getEntity
@@ -120,5 +121,48 @@ describe("EntryListPage", () => {
 
     expect(screen.getByText("Entry list")).toBeInTheDocument();
     expect(screen.getByText("Create new entry")).toBeInTheDocument();
+  });
+
+  test("shows a notice when the entity breaches ModelRule", async () => {
+    server.use(
+      http.get("http://localhost/entity/api/v2/1", () => {
+        return HttpResponse.json({
+          id: 1,
+          name: "aaa",
+          note: "",
+          is_toplevel: false,
+          attrs: [],
+          webhooks: [],
+          isolation_rules: [],
+          delete_chain_exclude_entities: [],
+          permission: ACLType.Full,
+          status: EntityStatus.BREACH_OF_MODELRULE,
+        });
+      }),
+    );
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: entityEntriesPath(":entityId"),
+          element: <EntryListPage />,
+        },
+      ],
+      {
+        initialEntries: ["/ui/entities/1/entries"],
+      },
+    );
+    await act(async () => {
+      render(<RouterProvider router={router} />, {
+        wrapper: TestWrapperWithoutRoutes,
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("loading")).not.toBeInTheDocument();
+    });
+
+    expect(
+      screen.getByText("このモデルは制約に違反しています"),
+    ).toBeInTheDocument();
   });
 });

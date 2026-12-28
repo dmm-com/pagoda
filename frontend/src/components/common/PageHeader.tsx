@@ -45,6 +45,7 @@ interface Props {
   targetId?: number;
   targetKind?: "model" | "item";
   hasOngoingProcess?: boolean;
+  notice?: ReactNode;
   children?: ReactNode;
 }
 
@@ -54,6 +55,7 @@ export const PageHeader: FC<Props> = ({
   targetId,
   targetKind,
   hasOngoingProcess,
+  notice,
   children,
 }) => {
   return (
@@ -69,6 +71,7 @@ export const PageHeader: FC<Props> = ({
           {hasOngoingProcess && targetId !== undefined && targetKind && (
             <ChangeStatusNotice targetId={targetId} targetKind={targetKind} />
           )}
+          {notice}
           <ChildrenBox>{children}</ChildrenBox>
         </Header>
         <Divider flexItem />
