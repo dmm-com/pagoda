@@ -1135,6 +1135,9 @@ class EntitySerializer(serializers.ModelSerializer[Entity]):
             if custom_view.is_custom("after_update_entity_v2"):
                 custom_view.call_custom("after_update_entity_v2", None, user, entity)
 
+        # Attributes are final only here, so the rule-breach flag is evaluated on the result
+        entity.refresh_model_rule_breach_status()
+
         return entity
 
 
@@ -1234,6 +1237,7 @@ class ModelRuleSerializer(serializers.ModelSerializer[ModelRule]):
             instance.save()
             if attributes_data is not None:
                 self._sync_attributes(instance, attributes_data, user)
+            instance.refresh_entities_breach_status()
 
         return instance
 

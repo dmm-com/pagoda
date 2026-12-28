@@ -304,6 +304,8 @@ class ModelRuleAPI(viewsets.ModelViewSet[ModelRule]):
         instance._history_user = cast(User, self.request.user)
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_time"])
+        # Entities keep their attributes, but a deactivated rule no longer imposes constraints
+        instance.refresh_entities_breach_status()
 
 
 class AliasSearchFilter(filters.SearchFilter):

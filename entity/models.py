@@ -315,6 +315,11 @@ class ModelRule(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    def refresh_entities_breach_status(self) -> None:
+        """Re-evaluates the rule-breach flag of every Entity that applies this rule"""
+        for entity in self.entities.all():
+            entity.refresh_model_rule_breach_status()
+
 
 class ModelRuleAttribute(models.Model):
     """An attribute template that belongs to a ModelRule"""
@@ -345,6 +350,7 @@ class Entity(ACLBase):
     STATUS_TOP_LEVEL = 1 << 0
     STATUS_CREATING = 1 << 1
     STATUS_EDITING = 1 << 2
+    STATUS_BREACH_OF_MODELRULE = 1 << 3
 
     # This describes which Attribute types are selectable when itm_name_type is ATTR
     ITEM_NAME_SELECTABLE_TYPES = [AttrType.STRING, AttrType.OBJECT, AttrType.NUMBER, AttrType.DATE]
@@ -405,6 +411,23 @@ class Entity(ACLBase):
             .select_related("rule")
             .order_by("rule_id", "index", "id")
         )
+
+    def is_breaching_model_rules(self) -> bool:
+        """True when an applied rule requires an attribute this Entity lacks or types differently"""
+        active_attr_types = dict(self.attrs.filter(is_active=True).values_list("name", "type"))
+        return any(
+            active_attr_types.get(rule_attr.name) != rule_attr.type
+            for rule_attr in self.get_rule_attributes()
+        )
+
+    def refresh_model_rule_breach_status(self) -> None:
+        """Sets or clears STATUS_BREACH_OF_MODELRULE so it matches the current rule state"""
+        breached = self.is_breaching_model_rules()
+        flagged = self.get_status(Entity.STATUS_BREACH_OF_MODELRULE) != 0
+        if breached and not flagged:
+            self.set_status(Entity.STATUS_BREACH_OF_MODELRULE)
+        elif not breached and flagged:
+            self.del_status(Entity.STATUS_BREACH_OF_MODELRULE)
 
     @classmethod
     def bulk_readonly_models(cls) -> models.QuerySet["Entity"]:

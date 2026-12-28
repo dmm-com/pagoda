@@ -248,3 +248,70 @@ class EntityWithModelRuleTest(AironeViewTest):
         resp = self.client.get(f"{ENTITY_API_URL}{entity.id}/")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.json()["rules"], [{"id": self.rule_title.id, "name": "title_rule"}])
+
+    def _breach_flag(self, entity):
+        entity.refresh_from_db()
+        return (entity.status & Entity.STATUS_BREACH_OF_MODELRULE) != 0
+
+    def _put_rule(self, rule, attributes):
+        params = {"name": rule.name, "attributes": attributes}
+        return self.client.put(f"{RULE_API_URL}{rule.id}/", json.dumps(params), "application/json")
+
+    def test_rule_type_change_flags_applied_entities(self):
+        entity = self.create_entity(
+            self.user, "entity-m", attrs=[{"name": "title", "type": AttrType.STRING}]
+        )
+        entity.rules.set([self.rule_title])
+        self.assertFalse(self._breach_flag(entity))
+
+        resp = self._put_rule(self.rule_title, [{"name": "title", "type": AttrType.NUMBER}])
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(self._breach_flag(entity))
+
+    def test_added_rule_attribute_flags_entity_until_entity_is_updated(self):
+        entity = self.create_entity(
+            self.user, "entity-n", attrs=[{"name": "title", "type": AttrType.STRING}]
+        )
+        entity.rules.set([self.rule_title])
+
+        resp = self._put_rule(
+            self.rule_title,
+            [
+                {"name": "title", "type": AttrType.STRING},
+                {"name": "subtitle", "type": AttrType.STRING},
+            ],
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(self._breach_flag(entity))
+
+        # Saving the Entity adds the missing rule attribute and clears the flag
+        resp = self._put_entity(entity, {"rules": [self.rule_title.id]})
+        self.assertEqual(resp.status_code, status.HTTP_202_ACCEPTED)
+        subtitle_attrs = EntityAttr.objects.filter(
+            parent_entity=entity, name="subtitle", is_active=True
+        )
+        self.assertTrue(subtitle_attrs.exists())
+        self.assertFalse(self._breach_flag(entity))
+
+    def test_deleting_rule_clears_flag_of_applied_entities(self):
+        entity = self.create_entity(
+            self.user, "entity-o", attrs=[{"name": "title", "type": AttrType.STRING}]
+        )
+        entity.rules.set([self.rule_title])
+        self._put_rule(self.rule_title, [{"name": "title", "type": AttrType.NUMBER}])
+        self.assertTrue(self._breach_flag(entity))
+
+        resp = self.client.delete(f"{RULE_API_URL}{self.rule_title.id}/")
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(self._breach_flag(entity))
+
+    def test_inactive_attribute_does_not_satisfy_rule(self):
+        entity = self.create_entity(
+            self.user, "entity-p", attrs=[{"name": "title", "type": AttrType.STRING}]
+        )
+        entity.rules.set([self.rule_title])
+        self.assertFalse(self._breach_flag(entity))
+
+        EntityAttr.objects.filter(parent_entity=entity, name="title").update(is_active=False)
+        entity.refresh_model_rule_breach_status()
+        self.assertTrue(self._breach_flag(entity))
