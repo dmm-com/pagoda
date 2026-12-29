@@ -18,6 +18,7 @@ from entry import tasks
 from entry.models import AttributeValue, Entry
 from entry.services import AdvancedSearchService
 from group.models import Group
+from job.models import Job
 from role.models import Role
 from trigger import tasks as trigger_tasks
 from trigger.models import TriggerCondition
@@ -1117,6 +1118,33 @@ class ViewTest(BaseViewTest):
                 ]
             },
         )
+
+    def test_create_and_update_entry_reject_values_that_cannot_be_stored(self):
+        entry: Entry = self.add_entry(self.user, "entry", self.entity)
+        requests = [
+            (self.client.post, "/entity/api/v2/%s/entries/" % self.entity.id, "new-entry"),
+            (self.client.put, "/entry/api/v2/%s/" % entry.id, "entry"),
+        ]
+        for attr_name, value in [
+            ("date", []),
+            ("date", {}),
+            ("date", 0),
+            ("datetime", []),
+            ("datetime", {}),
+            ("datetime", 0),
+            ("num", 10**400),
+            ("nums", [10**400]),
+        ]:
+            attr = self.entity.attrs.get(name=attr_name)
+            for request, url, name in requests:
+                with self.subTest(attr_name=attr_name, value=str(value)[:10], url=url):
+                    params = {"name": name, "attrs": [{"id": attr.id, "value": value}]}
+                    resp = request(url, json.dumps(params), "application/json")
+                    self.assertEqual(resp.status_code, 400)
+                    self.assertEqual(resp.json()["non_field_errors"][0]["code"], "AE-121000")
+
+        # The request is refused before a job is registered
+        self.assertFalse(Job.objects.filter(user=self.user).exists())
 
     def test_update_entry_with_invalid_param_attrs(self):
         entry: Entry = self.add_entry(self.user, "entry", self.entity)

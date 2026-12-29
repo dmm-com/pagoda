@@ -591,7 +591,12 @@ class AttributeValue(models.Model):
                             raise ValueError("Numeric value is mandatory and cannot be empty.")
                         return True
                     if isinstance(value, int | float):
-                        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+                        try:
+                            # Numbers are stored as float, which cannot hold a huge integer
+                            f_val = float(value)
+                        except OverflowError:
+                            raise Exception("value is too large for a number")
+                        if math.isnan(f_val) or math.isinf(f_val):
                             raise Exception("value(%s) is NaN or Infinity" % value)
                         return True
                     if isinstance(value, str):
@@ -648,10 +653,11 @@ class AttributeValue(models.Model):
 
                 case AttrType.DATE:
                     try:
-                        if value:
+                        if value is None or value == "":
+                            if is_mandatory:
+                                return False
+                        else:
                             datetime.strptime(value, "%Y-%m-%d").date()
-                        elif is_mandatory:
-                            return False
                     except (ValueError, TypeError):
                         raise Exception("value(%s) is not format(YYYY-MM-DD)" % value)
 
@@ -676,10 +682,11 @@ class AttributeValue(models.Model):
 
                 case AttrType.DATETIME:
                     try:
-                        if value:
+                        if value is None or value == "":
+                            if is_mandatory:
+                                return False
+                        else:
                             datetime.fromisoformat(value)
-                        elif is_mandatory:
-                            return False
                     except (ValueError, TypeError):
                         raise Exception("value(%s) is not ISO8601 format" % value)
 
