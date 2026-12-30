@@ -352,7 +352,8 @@ export const TriggerEditPage: FC = () => {
                   )
                 }
                 isOptionEqualToValue={(option, value) => option.id === value.id}
-                disabled={entitiesLoading}
+                // The API does not move an existing trigger to another entity
+                disabled={entitiesLoading || !willCreate}
                 onChange={(_, value: { id: number; name: string } | null) => {
                   if (value && value.id != entityId) {
                     // set EntityId to state variable

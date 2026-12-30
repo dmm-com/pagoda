@@ -12,7 +12,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
-import { editTriggerPath } from "../routes/Routes";
+import { editTriggerPath, newTriggerPath } from "../routes/Routes";
 
 import { TriggerEditPage } from "./TriggerEditPage";
 
@@ -124,8 +124,8 @@ describe("EditTriggerPage", () => {
 
   test("filters model candidates regardless of width and case", async () => {
     const router = createMemoryRouter(
-      [{ path: editTriggerPath(":triggerId"), element: <TriggerEditPage /> }],
-      { initialEntries: ["/ui/triggers/1"] },
+      [{ path: newTriggerPath(), element: <TriggerEditPage /> }],
+      { initialEntries: [newTriggerPath()] },
     );
     render(<RouterProvider router={router} />, {
       wrapper: TestWrapperWithoutRoutes,
@@ -139,6 +139,21 @@ describe("EditTriggerPage", () => {
     });
 
     expect(await screen.findByText("aaaaa")).toBeInTheDocument();
+  });
+
+  test("does not let an existing trigger switch its model", async () => {
+    const router = createMemoryRouter(
+      [{ path: editTriggerPath(":triggerId"), element: <TriggerEditPage /> }],
+      { initialEntries: ["/ui/triggers/1"] },
+    );
+    render(<RouterProvider router={router} />, {
+      wrapper: TestWrapperWithoutRoutes,
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("combobox")[0]).toHaveValue("test entity");
+    });
+    expect(screen.getAllByRole("combobox")[0]).toBeDisabled();
   });
 
   test("renders in English", async () => {
