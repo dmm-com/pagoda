@@ -18,7 +18,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { FC, FormEvent, useCallback, useEffect, useState } from "react";
+import { FC, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
 
 import { PasswordResetConfirmModal } from "../components/user/PasswordResetConfirmModal";
@@ -28,9 +28,11 @@ import { aironeApiClient, getCsrfToken } from "../repository/AironeApiClient";
 import { useTranslation } from "hooks/useTranslation";
 import { iframeLoginCompletePath, iframePath, loginPath } from "routes/Routes";
 import { ServerContext } from "services/ServerContext";
+import { STORAGE_ACCESS_REACTIVATION_KEY } from "services/iframeStorageAccess";
 
 // Destination used when the `next` parameter cannot be trusted.
 export const DEFAULT_LOGIN_NEXT = "/ui/";
+const STORAGE_ACCESS_REDIRECT_GUARD_MS = 30_000;
 
 // Resolve the post-login destination safely. The `next` value comes from the
 // query string, so it must never be used verbatim: only same-origin http(s)
@@ -63,6 +65,15 @@ export const resolveLoginNext = (
 
 export const LoginPage: FC = () => {
   const serverContext = ServerContext.getInstance();
+  const nextUrl = new URL(
+    resolveLoginNext(serverContext?.loginNext),
+    window.location.origin,
+  );
+  const isIframeDestination =
+    nextUrl.origin === window.location.origin &&
+    (nextUrl.pathname === iframePath().replace(/\/$/, "") ||
+      nextUrl.pathname.startsWith(iframePath())) &&
+    nextUrl.pathname !== iframeLoginCompletePath();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -74,6 +85,84 @@ export const LoginPage: FC = () => {
   const [agreeWithServiceContract, setAgreeWithServiceContract] =
     useState(false);
   const [openPasswordResetModal, setOpenPasswordResetModal] = useState(false);
+  const [storageAccessPending, setStorageAccessPending] = useState(false);
+  const [storageAccessError, setStorageAccessError] = useState<
+    "unavailable" | "denied" | null
+  >(null);
+  const storageAccessRequestInFlight = useRef(false);
+  const storageAccessAutoAttempted = useRef(false);
+
+  const markStorageAccessRedirect = () => {
+    try {
+      sessionStorage.setItem(
+        STORAGE_ACCESS_REACTIVATION_KEY,
+        String(Date.now()),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !isIframeDestination ||
+      storageAccessAutoAttempted.current ||
+      typeof document.hasStorageAccess !== "function" ||
+      typeof document.requestStorageAccess !== "function"
+    ) {
+      return;
+    }
+
+    storageAccessAutoAttempted.current = true;
+
+    const reactivatePreviouslyGrantedAccess = async () => {
+      try {
+        if (await document.hasStorageAccess()) return;
+
+        // A successful reactivation can still lead back here if the session
+        // cookie is unavailable. Consume a recent marker once to prevent a
+        // redirect loop, but let a later page reload retry the stored grant.
+        const redirectStartedAt = Number(
+          sessionStorage.getItem(STORAGE_ACCESS_REACTIVATION_KEY),
+        );
+        if (Number.isFinite(redirectStartedAt) && redirectStartedAt > 0) {
+          sessionStorage.removeItem(STORAGE_ACCESS_REACTIVATION_KEY);
+          if (
+            Date.now() - redirectStartedAt <
+            STORAGE_ACCESS_REDIRECT_GUARD_MS
+          ) {
+            return;
+          }
+        }
+      } catch {
+        return;
+      }
+
+      if (storageAccessRequestInFlight.current) return;
+      storageAccessRequestInFlight.current = true;
+      setStorageAccessPending(true);
+
+      try {
+        // Without a previously granted permission, browsers reject this
+        // non-gesture request without showing a prompt. The existing button
+        // remains available for the user-initiated request.
+        await document.requestStorageAccess();
+        if (markStorageAccessRedirect()) {
+          window.location.assign(nextUrl.href);
+        } else {
+          setStorageAccessError("unavailable");
+          storageAccessRequestInFlight.current = false;
+          setStorageAccessPending(false);
+        }
+      } catch {
+        storageAccessRequestInFlight.current = false;
+        setStorageAccessPending(false);
+      }
+    };
+
+    void reactivatePreviouslyGrantedAccess();
+  }, [isIframeDestination, nextUrl.href]);
 
   // Capture the password reset parameters once on mount. They are kept in
   // state (instead of being derived from the URL) because the token is removed
@@ -152,15 +241,26 @@ export const LoginPage: FC = () => {
     setOpenPasswordResetConfirmModal(false);
   }, [setOpenPasswordResetConfirmModal]);
 
-  const nextUrl = new URL(
-    resolveLoginNext(serverContext?.loginNext),
-    window.location.origin,
-  );
-  const isIframeDestination =
-    nextUrl.origin === window.location.origin &&
-    (nextUrl.pathname === iframePath().replace(/\/$/, "") ||
-      nextUrl.pathname.startsWith(iframePath())) &&
-    nextUrl.pathname !== iframeLoginCompletePath();
+  const handleRequestStorageAccess = async () => {
+    if (storageAccessRequestInFlight.current) return;
+
+    setStorageAccessError(null);
+    if (typeof document.requestStorageAccess !== "function") {
+      setStorageAccessError("unavailable");
+      return;
+    }
+
+    storageAccessRequestInFlight.current = true;
+    setStorageAccessPending(true);
+    try {
+      await document.requestStorageAccess();
+      window.location.assign(nextUrl.href);
+    } catch {
+      setStorageAccessError("denied");
+      storageAccessRequestInFlight.current = false;
+      setStorageAccessPending(false);
+    }
+  };
 
   if (isIframeDestination) {
     const loginUrl = `${loginPath()}?${new URLSearchParams({
@@ -179,6 +279,22 @@ export const LoginPage: FC = () => {
           別タブでログイン
         </Button>
         <Typography>ログイン後、この画面で再読み込みしてください。</Typography>
+        {storageAccessError && (
+          <Alert severity="warning" role="status">
+            {storageAccessError === "unavailable"
+              ? "このブラウザではCookieアクセス要求に対応していません。別タブでログイン後、再読み込みをお試しください。"
+              : "Cookieへのアクセスが許可されませんでした。別タブでログイン済みか確認し、再読み込みをお試しください。"}
+          </Alert>
+        )}
+        <Button
+          onClick={handleRequestStorageAccess}
+          disabled={storageAccessPending}
+          variant="outlined"
+        >
+          {storageAccessPending
+            ? "ログイン状態を確認しています…"
+            : "別タブのログイン状態を使用する"}
+        </Button>
         <Button onClick={() => window.location.assign(nextUrl.href)}>
           再読み込み
         </Button>

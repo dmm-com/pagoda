@@ -11,6 +11,7 @@ import {
 import { NotFoundErrorPage } from "../pages/NotFoundErrorPage";
 
 import { EntityAwareRoute } from "./EntityAwareRoute";
+import { IframeRouteBoundary } from "./IframeRouteBoundary";
 
 import { Header } from "components/common/Header";
 import { Loading } from "components/common/Loading";
@@ -219,7 +220,7 @@ export const AppRouter: FC<Props> = ({
             </Suspense>
           }
         />
-        <Route path={`${iframePath()}*`} element={<Outlet />}>
+        <Route path={`${iframePath()}*`} element={<IframeRouteBoundary />}>
           <Route
             index
             element={
