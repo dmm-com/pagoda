@@ -44,7 +44,7 @@ class EventNotificationTest(AironeViewTest):
             self.assertEqual(json.loads(data)["event"], "entry.create")
             self.assertEqual(json.loads(data)["data"], self.entry.to_dict(self.user))
             self.assertEqual(json.loads(data)["user"], self.user.username)
-            self.assertFalse(verify)
+            self.assertEqual(verify, settings.WEBHOOK_VERIFY_TLS)
 
         # call notification method and check response
         mock_requests.post.side_effect = side_effect

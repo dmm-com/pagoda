@@ -87,7 +87,7 @@ class WebhookTLSTest(AironeViewTest):
         self.enterContext(mock.patch.dict(os.environ))
         os.environ.pop("REQUESTS_CA_BUNDLE", None)
         os.environ.pop("CURL_CA_BUNDLE", None)
-        os.environ["NO_PROXY"] = "localhost"
+        os.environ["NO_PROXY"] = os.environ["no_proxy"] = "localhost"
 
     def _start_server(
         self, name: str, cert: x509.Certificate, key: ec.EllipticCurvePrivateKey
