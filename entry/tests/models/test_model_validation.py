@@ -765,6 +765,47 @@ class ModelValidationTest(BaseModelTest):
         self.assertFalse(is_valid)
         self.assertIn("4096", msg or "")
 
+    def test_validate_attr_value_rejects_values_that_cannot_be_stored(self):
+        for is_mandatory in [False, True]:
+            for value in [[], {}, 0, 0.0, False]:
+                with self.subTest(value=value, is_mandatory=is_mandatory):
+                    self.assertEqual(
+                        AttributeValue.validate_attr_value(AttrType.DATE, value, is_mandatory),
+                        (False, "value(%s) is not format(YYYY-MM-DD)" % value),
+                    )
+                    self.assertEqual(
+                        AttributeValue.validate_attr_value(AttrType.DATETIME, value, is_mandatory),
+                        (False, "value(%s) is not ISO8601 format" % value),
+                    )
+
+        for value in [10**400, -(10**400)]:
+            for attr_type, input_value in [
+                (AttrType.NUMBER, value),
+                (AttrType.ARRAY_NUMBER, [1, value]),
+            ]:
+                with self.subTest(attr_type=attr_type, negative=value < 0):
+                    self.assertEqual(
+                        AttributeValue.validate_attr_value(attr_type, input_value, False),
+                        (False, "value is too large for a number"),
+                    )
+
+    def test_validate_attr_value_accepts_empty_and_large_values(self):
+        for attr_type in [AttrType.DATE, AttrType.DATETIME, AttrType.NUMBER]:
+            for value in [None, ""]:
+                with self.subTest(attr_type=attr_type, value=value):
+                    self.assertEqual(
+                        AttributeValue.validate_attr_value(attr_type, value, False), (True, None)
+                    )
+                    self.assertFalse(
+                        AttributeValue.validate_attr_value(attr_type, value, True)[0],
+                    )
+
+        for value in [0, -1.5, 10**308]:
+            with self.subTest(value=value):
+                self.assertEqual(
+                    AttributeValue.validate_attr_value(AttrType.NUMBER, value, True), (True, None)
+                )
+
     def test_check_duplication_entry_at_restoring_one_chain(self):
         """
         Test case confirms to fail to restore EntryA at following case
