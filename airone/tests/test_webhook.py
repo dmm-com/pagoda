@@ -1,7 +1,8 @@
 import io
+import os
 import socket
 import ssl
-from unittest import mock
+from unittest import mock, skipIf
 
 import requests
 from django.conf import settings
@@ -85,6 +86,7 @@ class WebhookTransportTest(SimpleTestCase):
             "::1",
             "fc00::1",
             "fe80::1",
+            "fec0::1",
             "ff02::1",
             "2001:db8::1",
             "::ffff:127.0.0.1",
@@ -263,6 +265,7 @@ class WebhookConnectionTest(SimpleTestCase):
 
 
 class WebhookTransportDefaultTest(SimpleTestCase):
+    @skipIf("AIRONE_WEBHOOK_SECURE_TRANSPORT" in os.environ, "the default is overridden")
     def test_secure_transport_is_opt_in(self):
         self.assertFalse(settings.WEBHOOK_SECURE_TRANSPORT)
 

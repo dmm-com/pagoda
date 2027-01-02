@@ -129,6 +129,8 @@ def _post_webhook_secure(url: str, *, data: str, headers: Mapping[str, str]) -> 
                     isinstance(ip, ipaddress.IPv6Address)
                     and (
                         ip.ipv4_mapped is not None
+                        # Python reports the deprecated fec0::/10 as global.
+                        or ip.is_site_local
                         or any(ip in network for network in _TRANSLATION_NETWORKS)
                     )
                 )

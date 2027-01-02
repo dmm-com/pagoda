@@ -22,8 +22,8 @@ AIRONE_WEBHOOK_SECURE_TRANSPORT=true
 The secure transport applies the following restrictions:
 
 - Every address returned by DNS must be a public, globally routable address.
-  Private, loopback, link-local, shared, reserved, multicast, and IPv6 transition
-  addresses are rejected. The transport checks existing verified webhooks again
+  Private, loopback, link-local, site-local, shared, reserved, multicast, and IPv6
+  transition addresses are rejected. The transport checks existing verified webhooks again
   for every notification, so changing DNS cannot bypass this policy.
 - Connections use the checked numeric address. The HTTP Host header and HTTPS
   SNI and certificate hostname remain those of the original URL.
