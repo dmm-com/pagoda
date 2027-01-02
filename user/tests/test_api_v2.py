@@ -380,6 +380,70 @@ class ViewTest(AironeViewTest):
             resp.json()["username"][0]["message"], "A user with that username already exists."
         )
 
+    def test_create_writable_child_by_guest(self):
+        guest_user = self.guest_login()
+
+        resp = self.client.post(
+            "/user/api/v2/",
+            json.dumps({"username": "child", "password": "secret-pass", "is_readonly": False}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 201)
+
+        created_user = User.objects.get(username=guest_user.username + "-child")
+        self.assertFalse(created_user.is_readonly)
+        self.assertFalse(created_user.is_superuser)
+        self.assertEqual(created_user.parent_user, guest_user)
+
+    def test_readonly_user_cannot_create_user(self):
+        """A read-only user must not be able to create a user, which could be writable."""
+        ro_user = self.guest_login()
+        ro_user.is_readonly = True
+        ro_user.save(update_fields=["is_readonly"])
+
+        for params in [
+            {"username": "explicit", "password": "secret-pass", "is_readonly": False},
+            # is_readonly defaults to False when it is omitted
+            {"username": "omitted", "password": "secret-pass"},
+            {"username": "readonly", "password": "secret-pass", "is_readonly": True},
+        ]:
+            resp = self.client.post("/user/api/v2/", json.dumps(params), "application/json")
+            self.assertEqual(resp.status_code, 403, params)
+
+        self.assertFalse(User.objects.filter(parent_user=ro_user).exists())
+
+    def test_readonly_child_cannot_create_writable_grandchild(self):
+        parent = self._create_user("parent")
+        child = self._create_user("parent-child", is_readonly=True, parent_user=parent)
+        self.client.login(username=child.username, password=child.username)
+
+        resp = self.client.post(
+            "/user/api/v2/",
+            json.dumps({"username": "grandchild", "password": "secret-pass", "is_readonly": False}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(User.objects.filter(parent_user=child).exists())
+
+    def test_readonly_superuser_can_still_create_user(self):
+        admin = self.admin_login()
+        admin.is_readonly = True
+        admin.save(update_fields=["is_readonly"])
+
+        resp = self.client.post(
+            "/user/api/v2/",
+            json.dumps(
+                {
+                    "username": "created-by-admin",
+                    "email": "new@example.com",
+                    "password": "secret-pass",
+                }
+            ),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertTrue(User.objects.filter(username="created-by-admin").exists())
+
     def test_update_user_cannot_grant_superuser_to_themselves(self):
         """A non-superuser must not be able to escalate through a self-update."""
         login_user = self.guest_login()
