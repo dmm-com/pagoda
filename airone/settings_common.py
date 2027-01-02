@@ -415,10 +415,9 @@ class Common(Configuration):  # type: ignore[misc]
         "HELP_ICON": env.bool("AIRONE_HELP_ICON", False),
     }
 
-    # Opt-in secure transport for webhooks (public destinations only, verified HTTPS,
-    # no redirects). Disabled by default to keep existing webhooks working.
+    # Verify the TLS certificate of HTTPS webhook endpoints.
     # See docs/content/advanced/webhooks.md.
-    WEBHOOK_SECURE_TRANSPORT = env.bool("AIRONE_WEBHOOK_SECURE_TRANSPORT", False)
+    WEBHOOK_VERIFY_TLS = env.bool("AIRONE_WEBHOOK_VERIFY_TLS", False)
 
     try:
         proc = subprocess.Popen(
