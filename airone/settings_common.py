@@ -416,7 +416,7 @@ class Common(Configuration):  # type: ignore[misc]
     }
 
     # Verify the TLS certificate of HTTPS webhook endpoints.
-    # See docs/content/advanced/webhooks.md.
+    # Set REQUESTS_CA_BUNDLE to the path of a PEM file to trust an internal CA.
     WEBHOOK_VERIFY_TLS = env.bool("AIRONE_WEBHOOK_VERIFY_TLS", False)
 
     try:

@@ -1,6 +1,7 @@
 import json
 from unittest import mock
 
+from django.test import override_settings
 from requests.exceptions import ConnectionError
 
 from airone.lib.test import AironeViewTest
@@ -47,6 +48,7 @@ class APITest(AironeViewTest):
         self.assertTrue(webhook.is_enabled)
         self.assertFalse(webhook.is_verified)
 
+    @override_settings(WEBHOOK_VERIFY_TLS=True)
     @mock.patch("webhook.api_v1.views.requests")
     def test_create_valid_endpoint_webhook(self, mock_requests):
         user = self.guest_login()
@@ -83,6 +85,7 @@ class APITest(AironeViewTest):
         )
         self.assertTrue(webhook.is_enabled)
         self.assertTrue(webhook.is_verified)
+        self.assertTrue(mock_requests.post.call_args.kwargs["verify"])
 
     @mock.patch("webhook.api_v1.views.requests")
     def test_edit_invalid_webhook(self, mock_requests):
