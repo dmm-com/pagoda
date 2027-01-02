@@ -226,11 +226,7 @@ class UserRetrieveSerializer(UserBaseSerializer):
     @extend_schema_field(UserRetrieveTokenSerializer(required=False))
     def get_token(self, obj: User) -> UserRetrieveTokenSerializer.UserTokenTypedDict | None:
         current_user = self.context["request"].user
-        if (
-            current_user.id == obj.id
-            or current_user.is_superuser
-            or current_user == obj.parent_user
-        ) and obj.token:
+        if current_user.can_use_credentials_of(obj) and obj.token:
             return {
                 "value": str(obj.token),
                 "lifetime": obj.token_lifetime,

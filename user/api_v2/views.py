@@ -154,9 +154,9 @@ class UserPermission(BasePermission):
             or current_user == obj
             or current_user == obj.parent_user,
             "destroy": current_user.is_superuser or current_user == obj.parent_user,
-            "update": (
-                current_user.is_superuser or current_user == obj or current_user == obj.parent_user
-            ),
+            # The update covers token_lifetime, which can revive an expired token, and
+            # email, which receives the password reset link.
+            "update": current_user.can_use_credentials_of(obj),
         }
         return permisson.get(view.action, False)
 
@@ -483,7 +483,8 @@ class UserTokenAPI(viewsets.ModelViewSet[Token]):
         """Allow a parent user to refresh the token of their co-user."""
 
         co_user = get_object_or_404(User, pk=pk, is_active=True)
-        if co_user.parent_user != request.user:
+        current_user = cast(User, request.user)
+        if co_user.parent_user != current_user or not current_user.can_use_credentials_of(co_user):
             return Response(status=status.HTTP_403_FORBIDDEN)
         Token.objects.filter(user=co_user).delete()
         instance = Token.objects.create(user=co_user)
