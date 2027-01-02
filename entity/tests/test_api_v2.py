@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 import requests
 import yaml
 from django.conf import settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -1595,6 +1596,7 @@ class ViewTest(AironeViewTest):
     @mock.patch(
         "entity.tasks.create_entity_v2.delay", mock.Mock(side_effect=tasks.create_entity_v2)
     )
+    @override_settings(WEBHOOK_VERIFY_TLS=True)
     @mock.patch("requests.post")
     def test_create_entity_with_webhook_is_verified(self, mock_post):
         def mock_post_side_effect(url, *args, **kwargs):
@@ -1614,6 +1616,7 @@ class ViewTest(AironeViewTest):
         self.assertEqual(resp.status_code, status.HTTP_202_ACCEPTED)
         entity: Entity = Entity.objects.get(name=params["name"])
         self.assertEqual([x.is_verified for x in entity.webhooks.all()], [True, False])
+        self.assertTrue(mock_post.call_args_list[0].kwargs["verify"])
 
     @mock.patch(
         "entity.tasks.create_entity_v2.delay", mock.Mock(side_effect=tasks.create_entity_v2)

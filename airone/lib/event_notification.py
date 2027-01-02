@@ -28,7 +28,7 @@ def _send_request_to_webhook_endpoint(entry: Entry, user: User, event_type: Even
         requests.post(
             webhook.url,
             headers={x["header_key"]: x["header_value"] for x in webhook.headers},
-            verify=False,
+            verify=settings.WEBHOOK_VERIFY_TLS,
             data=json.dumps(
                 {
                     "event": event_type,

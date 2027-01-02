@@ -1074,7 +1074,7 @@ class EntitySerializer(serializers.ModelSerializer[Entity]):
                     webhook.url,
                     json.dumps({}),
                     headers={x["header_key"]: x["header_value"] for x in webhook.headers},
-                    verify=False,
+                    verify=settings.WEBHOOK_VERIFY_TLS,
                 )
                 # The is_verified parameter will be set True,
                 # when requests received HTTP 200 from specifying endpoint.

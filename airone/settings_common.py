@@ -415,6 +415,10 @@ class Common(Configuration):  # type: ignore[misc]
         "HELP_ICON": env.bool("AIRONE_HELP_ICON", False),
     }
 
+    # Verify the TLS certificate of HTTPS webhook endpoints.
+    # Set REQUESTS_CA_BUNDLE to the path of a PEM file to trust an internal CA.
+    WEBHOOK_VERIFY_TLS = env.bool("AIRONE_WEBHOOK_VERIFY_TLS", False)
+
     try:
         proc = subprocess.Popen(
             "cd %s && git tag --points-at | grep -v pagoda-core- | head -1" % BASE_DIR,

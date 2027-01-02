@@ -3,6 +3,7 @@ from typing import Any, cast
 
 import requests
 import urllib3
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from django.http import HttpRequest, HttpResponse
@@ -99,7 +100,7 @@ def set_webhook(request: HttpRequest, entity_id: int, recv_data: dict[str, Any])
                 x["header_key"]: x["header_value"] for x in recv_data.get("request_headers", [])
             },
             data=json.dumps({}),
-            verify=False,
+            verify=settings.WEBHOOK_VERIFY_TLS,
         )
 
         # The is_verified parameter will be set True,
