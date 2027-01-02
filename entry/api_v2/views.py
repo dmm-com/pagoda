@@ -767,11 +767,16 @@ class AdvancedSearchAPI(generics.GenericAPIView[Any]):
                     return "as_select"
                 raise IncorrectTypeError(f"unexpected type: {type}")
 
+            # An attribute the user cannot read carries no value, and a placeholder
+            # would not fit the type that clients expect of each attribute type.
+            if "value" not in attr:
+                return {"is_readable": attr["is_readable"], "type": attr["type"], "value": None}
+
             converted: AdvancedSearchResultRecordAttr = {
                 "is_readable": attr["is_readable"],
                 "type": attr["type"],
                 "value": {
-                    _get_typed_value(attr["type"]): attr.get("value", ""),
+                    _get_typed_value(attr["type"]): attr["value"],
                 },
             }
 

@@ -1,4 +1,5 @@
 import json
+from typing import Any
 from unittest import mock
 
 from django.db import connection
@@ -9,6 +10,7 @@ from airone.lib.test import AironeViewTest
 from airone.lib.types import AttrType
 from entity import tasks
 from entity.models import Entity, EntityAttr
+from entry.models import Entry
 from role.models import Role
 
 
@@ -767,3 +769,150 @@ class ViewTest(AironeViewTest):
         resp = self.client.get("/acl/api/v2/acls/%s/history" % entry.id)
 
         self.assertEqual(resp.status_code, 403)
+
+    def _search_secret(self, entity: Entity) -> list[dict[str, Any]]:
+        resp = self.client.post(
+            "/entry/api/v2/advanced_search/",
+            json.dumps({"entities": [entity.id], "attrinfo": [{"name": "secret"}]}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        return resp.json()["values"]
+
+    def _make_private_via_api(self, on_attribute: bool) -> dict[str, Any]:
+        admin = self.admin_login()
+        entity = self.create_entity(
+            admin, "entity", attrs=[{"name": "secret", "type": AttrType.STRING}]
+        )
+        entry = self.add_entry(admin, "item", entity, values={"secret": "S3CRET"})
+        acl_obj = entry.attrs.get(schema__name="secret") if on_attribute else entry
+
+        resp = self.client.put(
+            "/acl/api/v2/acls/%s" % acl_obj.id,
+            json.dumps({"is_public": False, "default_permission": ACLType.Nothing.id}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        self.guest_login()
+        [result] = self._search_secret(entity)
+        return result
+
+    def test_update_entry_acl_hides_it_from_advanced_search(self):
+        result = self._make_private_via_api(on_attribute=False)
+        self.assertFalse(result["is_readable"])
+        self.assertNotIn("S3CRET", json.dumps(result))
+
+    def test_update_attribute_acl_hides_it_from_advanced_search(self):
+        result = self._make_private_via_api(on_attribute=True)
+        self.assertTrue(result["is_readable"])
+        self.assertFalse(result["attrs"]["secret"]["is_readable"])
+        self.assertNotIn("S3CRET", json.dumps(result))
+
+    def test_update_acl_again_repairs_the_index_after_a_failure(self):
+        admin = self.admin_login()
+        entity = self.create_entity(
+            admin, "entity", attrs=[{"name": "secret", "type": AttrType.STRING}]
+        )
+        entry = self.add_entry(admin, "item", entity, values={"secret": "S3CRET"})
+        params = json.dumps({"is_public": False, "default_permission": ACLType.Nothing.id})
+
+        # The ACL is stored, but the search index is left behind.
+        with mock.patch.object(Entry, "register_es", side_effect=ConnectionError):
+            resp = self.client.put("/acl/api/v2/acls/%s" % entry.id, params, "application/json")
+        self.assertEqual(resp.status_code, 500)
+        entry.refresh_from_db()
+        self.assertFalse(entry.is_public)
+
+        resp = self.client.put("/acl/api/v2/acls/%s" % entry.id, params, "application/json")
+        self.assertEqual(resp.status_code, 200)
+
+        self.guest_login()
+        [result] = self._search_secret(entity)
+        self.assertFalse(result["is_readable"])
+        self.assertNotIn("S3CRET", json.dumps(result))
+
+    def test_update_attribute_acl_hides_every_type_from_advanced_search(self):
+        admin = self.admin_login()
+        guest = self.guest_login()
+        ref_entity = self.create_entity(admin, "ref_entity")
+        ref_entry = self.add_entry(admin, "S3CRET", ref_entity)
+        values = {
+            AttrType.TEXT: "S3CRET",
+            AttrType.OBJECT: ref_entry,
+            AttrType.NAMED_OBJECT: {"name": "S3CRET", "id": ref_entry},
+            AttrType.NAMED_OBJECT_BOOLEAN: {"name": "S3CRET", "id": ref_entry, "boolean": True},
+            AttrType.ARRAY_STRING: ["S3CRET"],
+            AttrType.ARRAY_OBJECT: [ref_entry],
+            AttrType.ARRAY_NAMED_OBJECT: [{"name": "S3CRET", "id": ref_entry}],
+        }
+        for attr_type, value in values.items():
+            with self.subTest(attr_type=attr_type):
+                self.client.force_login(admin)
+                entity = self.create_entity(
+                    admin,
+                    "entity-%s" % attr_type.name,
+                    attrs=[{"name": "secret", "type": attr_type}],
+                )
+                entry = self.add_entry(admin, "item", entity, values={"secret": value})
+                self.assertIn("S3CRET", json.dumps(self._search_secret(entity)))
+
+                attr = entry.attrs.get(schema__name="secret")
+                resp = self.client.put(
+                    "/acl/api/v2/acls/%s" % attr.id,
+                    json.dumps({"is_public": False, "default_permission": ACLType.Nothing.id}),
+                    "application/json",
+                )
+                self.assertEqual(resp.status_code, 200)
+
+                self.client.force_login(guest)
+                [result] = self._search_secret(entity)
+                self.assertEqual(
+                    result["attrs"]["secret"],
+                    {"type": attr_type, "is_readable": False, "value": None},
+                )
+
+    def test_joined_attribute_hidden_by_its_acl_carries_no_value(self):
+        admin = self.admin_login()
+        ref_entity = self.create_entity(
+            admin, "ref_entity", attrs=[{"name": "secret", "type": AttrType.NAMED_OBJECT}]
+        )
+        ref_entry = self.add_entry(
+            admin, "ref", ref_entity, values={"secret": {"name": "S3CRET", "id": None}}
+        )
+        entity = self.create_entity(
+            admin,
+            "entity",
+            attrs=[
+                {"name": "one", "type": AttrType.OBJECT},
+                {"name": "many", "type": AttrType.ARRAY_OBJECT},
+            ],
+        )
+        self.add_entry(admin, "item", entity, values={"one": ref_entry, "many": [ref_entry]})
+
+        resp = self.client.put(
+            "/acl/api/v2/acls/%s" % ref_entry.attrs.get(schema__name="secret").id,
+            json.dumps({"is_public": False, "default_permission": ACLType.Nothing.id}),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        self.guest_login()
+        resp = self.client.post(
+            "/entry/api/v2/advanced_search/",
+            json.dumps(
+                {
+                    "entities": [entity.id],
+                    "attrinfo": [{"name": "one"}, {"name": "many"}],
+                    "join_attrs": [
+                        {"name": name, "attrinfo": [{"name": "secret"}]} for name in ("one", "many")
+                    ],
+                }
+            ),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        [result] = resp.json()["values"]
+        hidden = {"type": AttrType.NAMED_OBJECT, "is_readable": False, "value": None}
+        self.assertEqual(result["attrs"]["one.secret"], hidden)
+        self.assertEqual(result["joined_attrs"]["many.secret"], {"values": [hidden]})

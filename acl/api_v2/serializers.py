@@ -207,6 +207,17 @@ class ACLSerializer(serializers.ModelSerializer[ACLBase]):
             # update permissios for the target ACLBased object
             self._set_permission(role, instance, permissions, acl_type)
 
+        # Search documents carry an is_readable flag derived from is_public and
+        # default_permission of the Item and its Attributes, and advanced search
+        # trusts that flag without re-checking the ACL. Re-index the Item even when
+        # those look unchanged, so that saving the ACL again repairs an index left
+        # behind by an earlier failure. The Item is re-read to index the latest ACL.
+        item = obj.parent_entry if isinstance(obj, Attribute) else obj
+        if isinstance(item, Entry):
+            item.refresh_from_db()
+            if item.is_active:
+                item.register_es()
+
         return instance
 
     @staticmethod
