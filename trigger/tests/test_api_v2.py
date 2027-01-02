@@ -1,7 +1,11 @@
 import json
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from airone.lib.test import AironeViewTest
 from airone.lib.types import AttrType
+from role.models import Role
 from trigger.models import (
     TriggerAction,
     TriggerActionValue,
@@ -692,3 +696,240 @@ class ReadonlyUserPermissionTest(AironeViewTest):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["count"], 0)
         self.assertEqual(resp.json()["results"], [])
+
+
+class EntityPermissionTest(AironeViewTest):
+    """Trigger API access is bound to the ACL of the Entity a trigger belongs to."""
+
+    def setUp(self):
+        super().setUp()
+
+        self.user = self.guest_login()
+        self.role = Role.objects.create(name="role0")
+        self.role.users.add(self.user)
+
+        self.entity = self._create_private_entity("private-book")
+        self.trigger_parent = self._register_trigger(self.entity, "initial")
+
+    def _create_private_entity(self, name):
+        entity = self.create_entity(
+            self.user,
+            name,
+            attrs=[
+                {"name": "title", "type": AttrType.STRING},
+                {"name": "memo", "type": AttrType.STRING},
+            ],
+        )
+        entity.is_public = False
+        entity.save()
+        return entity
+
+    def _register_trigger(self, entity, cond):
+        return TriggerCondition.register(
+            entity=entity,
+            conditions=[{"attr_id": entity.attrs.get(name="title").id, "cond": cond}],
+            actions=[{"attr_id": entity.attrs.get(name="memo").id, "value": "by trigger"}],
+        )
+
+    def _params(self, entity, cond="changed"):
+        return {
+            "entity_id": entity.id,
+            "conditions": [{"attr_id": entity.attrs.get(name="title").id, "cond": cond}],
+            "actions": [{"attr_id": entity.attrs.get(name="memo").id, "value": "overwritten"}],
+        }
+
+    def _conditions_of(self, trigger_parent):
+        return [x.str_cond for x in trigger_parent.conditions.all()]
+
+    def test_create_requires_writable_permission_on_entity(self):
+        params = self._params(self.entity, "new-cond")
+
+        resp = self.client.post("/trigger/api/v2/", json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 403)
+
+        self.entity.readable.roles.add(self.role)
+        resp = self.client.post("/trigger/api/v2/", json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(TriggerParent.objects.filter(entity=self.entity).count(), 1)
+
+        self.entity.writable.roles.add(self.role)
+        resp = self.client.post("/trigger/api/v2/", json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(TriggerParent.objects.filter(entity=self.entity).count(), 2)
+
+    def test_update_requires_writable_permission_on_entity(self):
+        url = "/trigger/api/v2/%s" % self.trigger_parent.id
+        params = self._params(self.entity)
+
+        resp = self.client.put(url, json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 404)
+
+        self.entity.readable.roles.add(self.role)
+        resp = self.client.put(url, json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self._conditions_of(self.trigger_parent), ["initial"])
+
+        self.entity.writable.roles.add(self.role)
+        resp = self.client.put(url, json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self._conditions_of(self.trigger_parent), ["changed"])
+
+    def test_update_cannot_reach_trigger_via_entity_id_of_other_entity(self):
+        # The user can write "other" but has no access to the trigger's Entity.
+        other = self._create_private_entity("other-book")
+        other.writable.roles.add(self.role)
+
+        resp = self.client.put(
+            "/trigger/api/v2/%s" % self.trigger_parent.id,
+            json.dumps(self._params(other)),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(self._conditions_of(self.trigger_parent), ["initial"])
+
+    def _assert_trigger_unchanged(self):
+        self.trigger_parent.refresh_from_db()
+        self.assertEqual(self.trigger_parent.entity, self.entity)
+        self.assertEqual(self._conditions_of(self.trigger_parent), ["initial"])
+        self.assertEqual(
+            [x.attr.parent_entity for x in self.trigger_parent.actions.all()], [self.entity]
+        )
+
+    def test_update_rejects_entity_change(self):
+        other = self._create_private_entity("other-book")
+        url = "/trigger/api/v2/%s" % self.trigger_parent.id
+        self.entity.writable.roles.add(self.role)
+
+        # Without Writable on the other Entity.
+        other.readable.roles.add(self.role)
+        resp = self.client.put(url, json.dumps(self._params(other)), "application/json")
+        self.assertEqual(resp.status_code, 400)
+        self._assert_trigger_unchanged()
+
+        # With Writable on the other Entity, changing the Entity is still not allowed.
+        other.writable.roles.add(self.role)
+        resp = self.client.put(url, json.dumps(self._params(other)), "application/json")
+        self.assertEqual(resp.status_code, 400)
+        self._assert_trigger_unchanged()
+
+    def test_failed_update_leaves_trigger_unchanged(self):
+        self.entity.writable.roles.add(self.role)
+
+        # A deleted attr still belongs to the Entity but is rejected while re-registering,
+        # after the existing configuration has already been cleared.
+        memo = self.entity.attrs.get(name="memo")
+        memo.is_active = False
+        memo.save()
+
+        resp = self.client.put(
+            "/trigger/api/v2/%s" % self.trigger_parent.id,
+            json.dumps(self._params(self.entity)),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self._assert_trigger_unchanged()
+
+    def test_delete_requires_writable_permission_on_entity(self):
+        url = "/trigger/api/v2/%s" % self.trigger_parent.id
+
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 404)
+        self.assertTrue(TriggerParent.objects.filter(id=self.trigger_parent.id).exists())
+
+        self.entity.readable.roles.add(self.role)
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(TriggerParent.objects.filter(id=self.trigger_parent.id).exists())
+
+        self.entity.writable.roles.add(self.role)
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(TriggerParent.objects.filter(id=self.trigger_parent.id).exists())
+
+    def test_delete_ignores_the_entity_id_filter_of_the_list(self):
+        self.entity.writable.roles.add(self.role)
+
+        resp = self.client.delete("/trigger/api/v2/%s?entity_id=invalid" % self.trigger_parent.id)
+        self.assertEqual(resp.status_code, 204)
+        self.assertFalse(TriggerParent.objects.filter(id=self.trigger_parent.id).exists())
+
+    def test_list_returns_only_triggers_of_readable_entities(self):
+        readable = self._create_private_entity("readable-book")
+        readable.readable.roles.add(self.role)
+        readable_trigger = self._register_trigger(readable, "visible")
+
+        resp = self.client.get("/trigger/api/v2/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["count"], 1)
+        self.assertEqual([x["id"] for x in resp.json()["results"]], [readable_trigger.id])
+
+        resp = self.client.get("/trigger/api/v2/?entity_id=%s" % self.entity.id)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["count"], 0)
+
+    def test_list_permission_check_does_not_scale_with_entities(self):
+        def _count_list_queries():
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.client.get("/trigger/api/v2/")
+            self.assertEqual(resp.status_code, 200)
+            return len(ctx.captured_queries), resp.json()["count"]
+
+        # Warm up so both measurements start from the same state.
+        self.client.get("/trigger/api/v2/")
+
+        base_queries, base_count = _count_list_queries()
+        self.assertEqual(base_count, 0)
+
+        for i in range(3):
+            self._register_trigger(self._create_private_entity("hidden-%d" % i), "hidden")
+
+        queries, count = _count_list_queries()
+        self.assertEqual(count, 0)
+        self.assertEqual(queries, base_queries)
+
+    def test_retrieve_requires_readable_permission_on_entity(self):
+        url = "/trigger/api/v2/%s" % self.trigger_parent.id
+
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+
+        self.entity.readable.roles.add(self.role)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["id"], self.trigger_parent.id)
+
+    def test_superuser_can_operate_triggers_of_private_entity(self):
+        self.admin_login()
+        url = "/trigger/api/v2/%s" % self.trigger_parent.id
+
+        resp = self.client.get("/trigger/api/v2/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([x["id"] for x in resp.json()["results"]], [self.trigger_parent.id])
+
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+
+        resp = self.client.put(url, json.dumps(self._params(self.entity)), "application/json")
+        self.assertEqual(resp.status_code, 200)
+
+        resp = self.client.post(
+            "/trigger/api/v2/",
+            json.dumps(self._params(self.entity, "admin-cond")),
+            "application/json",
+        )
+        self.assertEqual(resp.status_code, 201)
+
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 204)
+
+    def test_create_rejects_attrs_of_other_entity(self):
+        # One attr of the target Entity must not let attrs of another Entity through.
+        other = self._create_private_entity("other-book")
+        self.entity.writable.roles.add(self.role)
+        other.writable.roles.add(self.role)
+
+        params = self._params(self.entity, "mixed")
+        params["actions"].append({"attr_id": other.attrs.get(name="memo").id, "value": "foreign"})
+        resp = self.client.post("/trigger/api/v2/", json.dumps(params), "application/json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(TriggerParent.objects.filter(entity=self.entity).count(), 1)

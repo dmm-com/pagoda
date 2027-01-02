@@ -817,8 +817,17 @@ class EntryImportPreviewService:
         return collector.payload()
 
     @classmethod
-    def load_baselines(kls, job: "Job") -> dict[str, dict[str, Any]] | None:
-        return _load_preview_baselines(job)
+    def load_baselines(
+        kls, job: "Job"
+    ) -> tuple[dict[str, dict[str, Any]] | None, set[tuple[int, str]]]:
+        """Return the baselines by name, and the (index, name) of the refused rows."""
+        rows = _load_preview_rows(job)
+        if rows is None:
+            return None, set()
+        return (
+            {row["name"]: row["baseline"] for row in rows if not row["baseline"].get("refused")},
+            {(row["index"], row["name"]) for row in rows if row["baseline"].get("refused")},
+        )
 
     @classmethod
     def is_stale(
@@ -921,6 +930,19 @@ def _preview_one_entry(
         entry = Entry.objects.filter(id=entry_data["id"], schema=entity, is_active=True).first()
     if not entry:
         entry = Entry.objects.filter(name=name, schema=entity, is_active=True).first()
+
+    # The import refuses any row that matches an existing Item the user cannot
+    # write. Stored values are not compared, as the user may not be allowed to
+    # read them.
+    if entry and not user.has_permission(entry, ACLType.Writable):
+        collector.add(
+            kind="Item",
+            name=name,
+            action="skip",
+            reason="permission_denied",
+            baseline={"refused": True},
+        )
+        return
 
     # Run the very serializer the import runs, but stop before save(): validation
     # errors are reported here instead of being logged and counted as a failure.
@@ -1070,8 +1092,8 @@ def _collect_attr_changes(
     return changes, denied
 
 
-def _load_preview_baselines(job: Job) -> dict[str, dict[str, Any]] | None:
-    """Read the values a preview recorded, when the import was started from one.
+def _load_preview_rows(job: Job) -> list[dict[str, Any]] | None:
+    """Read the rows a preview recorded, when the import was started from one.
 
     Without a preview job there is nothing to compare against and the import
     behaves exactly as it always has. The same is true row by row: a preview of
@@ -1082,8 +1104,12 @@ def _load_preview_baselines(job: Job) -> dict[str, dict[str, Any]] | None:
     if not preview_job_id:
         return None
 
+    # A file for several models starts one import per model with the same preview id.
     preview_job = Job.objects.filter(
-        id=preview_job_id, user=job.user, operation=JobOperation.IMPORT_ENTRY_PREVIEW
+        id=preview_job_id,
+        user=job.user,
+        operation=JobOperation.IMPORT_ENTRY_PREVIEW,
+        target=job.target,
     ).first()
     if preview_job is None or preview_job.status != JobStatus.DONE:
         return None
@@ -1093,7 +1119,7 @@ def _load_preview_baselines(job: Job) -> dict[str, dict[str, Any]] | None:
     except OSError:
         return None
 
-    return {row["name"]: row["baseline"] for row in payload["rows"] if row.get("baseline")}
+    return [row for row in payload["rows"] if row.get("baseline")]
 
 
 def _is_stale(

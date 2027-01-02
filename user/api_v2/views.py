@@ -139,6 +139,14 @@ def _get_attr_value(
 
 
 class UserPermission(BasePermission):
+    def has_permission(self, request: Request, view: Any) -> bool:
+        # A read-only user must not create users: a non-read-only child would
+        # let it gain write access by logging in as that child.
+        user = cast(User, request.user)
+        if view.action == "create" and user.is_readonly and not user.is_superuser:
+            return False
+        return True
+
     def has_object_permission(self, request: Request, view: Any, obj: User) -> bool:
         current_user = cast(User, request.user)
         permisson = {

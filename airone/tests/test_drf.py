@@ -89,9 +89,6 @@ class PermissionClassGateTest(SimpleTestCase):
     # Each one is safe because the action that needs a collection level decision is
     # handled elsewhere; keep this list explicitly justified when extending it.
     ALLOWED_OBJECT_ONLY_PERMISSIONS = {
-        # UserAPI.create is handled by UserCreateSerializer, which only lets a
-        # non-superuser mint read-only co-users.
-        "user.api_v2.views.UserPermission",
         # EntryAPI has no create route: entries are created through
         # EntityEntryAPI (EntityPermission.has_permission) and
         # EntryCreateSerializer.validate both require Writable on the schema.
