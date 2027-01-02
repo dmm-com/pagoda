@@ -37,7 +37,8 @@ The secure transport applies the following restrictions:
 
 Connections have a five-second connect timeout and a ten-second read timeout.
 DNS resolution uses the system resolver. If a connection cannot be established,
-the transport can try another already-checked public address. It does not retry
+the transport can try another already-checked public address, for up to fifteen
+seconds in total. It does not retry
 POST requests after TLS or response failures, and closes responses without
 downloading their bodies.
 

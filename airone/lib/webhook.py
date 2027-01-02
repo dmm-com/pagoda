@@ -10,6 +10,7 @@ import ipaddress
 import re
 import socket
 import ssl
+import time
 from dataclasses import dataclass
 from typing import Callable, Mapping, cast
 from urllib.parse import SplitResult, urlsplit
@@ -52,6 +53,9 @@ _TRANSLATION_NETWORKS = (
     ipaddress.ip_network("2002::/16"),
     ipaddress.ip_network("2001::/32"),
 )
+# Seconds to connect to one address, and to all addresses of a hostname together.
+_CONNECT_TIMEOUT = 5.0
+_TOTAL_CONNECT_TIMEOUT = 15.0
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
 
@@ -137,13 +141,16 @@ def _post_webhook_secure(url: str, *, data: str, headers: Mapping[str, str]) -> 
             ):
                 raise ValueError("Webhook destination must resolve only to public IP addresses")
 
+        deadline = time.monotonic() + _TOTAL_CONNECT_TIMEOUT
+        connect_timeout = _CONNECT_TIMEOUT
         for index, address in enumerate(addresses):
             try:
-                return _post_to_address(str(address[4][0]), port, target, prepared)
+                return _post_to_address(str(address[4][0]), port, target, prepared, connect_timeout)
             except (NewConnectionError, ConnectTimeoutError):
                 # Fall back only before a request could have been sent. Never
                 # retry a POST after TLS, read, HTTP or other response failures.
-                if index == len(addresses) - 1:
+                connect_timeout = min(_CONNECT_TIMEOUT, deadline - time.monotonic())
+                if index == len(addresses) - 1 or connect_timeout <= 0:
                     raise
         raise ValueError("Webhook hostname has no addresses")
     except (ValueError, OSError, HTTPError) as exc:
@@ -152,11 +159,15 @@ def _post_webhook_secure(url: str, *, data: str, headers: Mapping[str, str]) -> 
 
 
 def _post_to_address(
-    address: str, port: int, target: SplitResult, prepared: PreparedRequest
+    address: str,
+    port: int,
+    target: SplitResult,
+    prepared: PreparedRequest,
+    connect_timeout: float,
 ) -> WebhookResponse:
     # The pool receives only a numeric address, so a later DNS change cannot
     # redirect this connection. TLS still authenticates the URL hostname.
-    timeout = Timeout(connect=5, read=10)
+    timeout = Timeout(connect=connect_timeout, read=10)
     pool: HTTPConnectionPool
     if target.scheme == "https":
         assert target.hostname is not None

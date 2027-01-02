@@ -120,6 +120,21 @@ class WebhookTransportTest(SimpleTestCase):
             post_webhook("https://example.com/", data="{}", headers={})
         self.assertEqual(self.https.call_count, 1)
 
+    def test_connection_attempts_share_a_deadline(self):
+        self.dns.return_value = dns_answer(*["93.184.216.%d" % i for i in range(1, 21)])
+        clock = self.enterContext(mock.patch("airone.lib.webhook.time.monotonic"))
+        clock.return_value = 100.0
+
+        def time_out(*args, **kwargs):
+            clock.return_value += 4.0
+            raise ConnectTimeoutError("timed out")
+
+        self.pool.urlopen.side_effect = time_out
+        with self.assertRaises(RequestException):
+            post_webhook("https://example.com/", data="{}", headers={})
+        timeouts = [call.kwargs["timeout"].connect_timeout for call in self.https.call_args_list]
+        self.assertEqual(timeouts, [5, 5, 5, 3])
+
     def test_ambiguous_or_non_http_urls_fail_before_dns(self):
         for url in (
             "file:///etc/passwd",
